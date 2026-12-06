@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Interactive 2D Tkinter Test Window v2 for v0.4 snnTorch SGNN Orchestration.
+"""Interactive 2D Tkinter Test Window v2 for v0.5 CT-SGNN Orchestration.
 
 Visualizes:
-- SGNN (snnTorch + PyG), Greedy, and Hungarian orchestrators on DotWarehouseSim
-- Weight selector auto-loading weights/sgnn_best.pt (plus Browse/Refresh)
+- SGNN (snnTorch + PyG), DenseGNN, Greedy, and Hungarian orchestrators on DotWarehouseSim
+- Live CT-SGNN Inspector (Spikes & Homeostasis, CT-Membrane, Decision Matrix, Weights)
+- Weight selector auto-loading weights/sgnn_jti_best.pt (plus Browse/Refresh)
 - Live streamed WaypointCommand paths (MOVE, LOAD, UNLOAD) & 5s robot trails
-- Adjustable waypoint coarseness slider, Play/Pause, Step, Reset, Speed slider
+- Keyboard shortcuts: Space (Play/Pause), N (Step to next decision epoch)
 """
 
 from __future__ import annotations
@@ -20,7 +21,12 @@ from typing import Deque, Dict, List, Optional, Tuple
 import torch
 
 from sim.dot_sim import DotWarehouseSim
-from sim.sgnn_orchestrator import SGNNOrchestratorNet, SGNNOrchestratorPolicy
+from sim.sgnn_inspector import DecisionSnapshot, SGNNInspectorPanel, SGNNProbe
+from sim.sgnn_orchestrator import (
+    DenseGNNOrchestratorNet,
+    SGNNOrchestratorNet,
+    SGNNOrchestratorPolicy,
+)
 from sim.teacher_ortools import GreedyDotOrchestrator, HungarianTeacherOrchestrator
 from sim.world_map import WorldMap
 
@@ -32,8 +38,8 @@ ROBOT_COLORS = ["#e63946", "#2a7de1", "#2a9d8f", "#8338ec", "#f77f00", "#00b4d8"
 class TestWindowV2:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
-        self.root.title("v0.4 SGNN Warehouse Orchestrator — Test Window v2")
-        self.root.geometry("1220x780")
+        self.root.title("v0.5 CT-SGNN Warehouse Orchestrator — Test Window v2")
+        self.root.geometry("1620x820")
 
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.world_map = WorldMap()
@@ -43,16 +49,41 @@ class TestWindowV2:
 
         self.greedy = GreedyDotOrchestrator()
         self.hungarian = HungarianTeacherOrchestrator()
-        self.sgnn_model: Optional[SGNNOrchestratorNet] = None
+        self.sgnn_model: Optional[torch.nn.Module] = None
         self.sgnn_policy: Optional[SGNNOrchestratorPolicy] = None
+        self.probe = SGNNProbe()
 
         self.running = False
         self.step_count = 0
+        self._last_orch_time = 0.0
+        self._last_epoch_captured = False
         self.trails: Dict[int, Deque[Tuple[float, float]]] = {}
 
         self._build_ui()
+        self._bind_shortcuts()
         self._refresh_weights()
         self._reset_sim()
+
+    def _bind_shortcuts(self) -> None:
+        self.root.bind("<space>", self._on_space_key)
+        self.root.bind("<n>", self._on_next_epoch_key)
+        self.root.bind("<N>", self._on_next_epoch_key)
+
+    def _is_text_input_focused(self) -> bool:
+        w = self.root.focus_get()
+        return isinstance(w, (tk.Entry, ttk.Entry, ttk.Spinbox))
+
+    def _on_space_key(self, _event: tk.Event) -> Optional[str]:
+        if self._is_text_input_focused():
+            return None
+        self._toggle_play()
+        return "break"
+
+    def _on_next_epoch_key(self, _event: tk.Event) -> Optional[str]:
+        if self._is_text_input_focused():
+            return None
+        self._step_to_next_epoch()
+        return "break"
 
     def _build_ui(self) -> None:
         main = ttk.Frame(self.root, padding=8)
@@ -62,19 +93,25 @@ class TestWindowV2:
         left = ttk.Frame(main)
         left.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
-        self.canvas_w = 820
+        self.canvas_w = 700
         self.canvas_h = 620
         self.canvas = tk.Canvas(
             left, width=self.canvas_w, height=self.canvas_h, bg="#1e1e24", highlightthickness=0
         )
         self.canvas.pack(fill=tk.BOTH, expand=True)
 
-        # Right: Controls & Metrics
-        right = ttk.Frame(main, width=360, padding=(12, 0, 0, 0))
-        right.pack(side=tk.RIGHT, fill=tk.Y)
+        # Middle: Controls & Metrics
+        mid = ttk.Frame(main, width=320, padding=(10, 0, 10, 0))
+        mid.pack(side=tk.LEFT, fill=tk.Y)
+
+        # Right: Live CT-SGNN Inspector
+        insp_frame = ttk.LabelFrame(main, text="Live CT-SGNN Inspector", padding=6)
+        insp_frame.pack(side=tk.RIGHT, fill=tk.BOTH, expand=True)
+        self.inspector = SGNNInspectorPanel(insp_frame, probe=self.probe)
+        self.inspector.pack(fill=tk.BOTH, expand=True)
 
         # Orchestrator selection
-        orch_frame = ttk.LabelFrame(right, text="Orchestrator", padding=8)
+        orch_frame = ttk.LabelFrame(mid, text="Orchestrator", padding=8)
         orch_frame.pack(fill=tk.X, pady=(0, 8))
 
         self.orch_var = tk.StringVar(value="SGNN")
@@ -84,7 +121,7 @@ class TestWindowV2:
             ).pack(anchor=tk.W)
 
         # Weights selector
-        w_frame = ttk.LabelFrame(right, text="SGNN Weights (.pt)", padding=8)
+        w_frame = ttk.LabelFrame(mid, text="SGNN Weights (.pt)", padding=8)
         w_frame.pack(fill=tk.X, pady=(0, 8))
 
         self.weight_var = tk.StringVar(value="")
@@ -110,12 +147,12 @@ class TestWindowV2:
         self.weight_status.pack(anchor=tk.W, pady=(4, 0))
 
         # Simulation Controls
-        ctrl_frame = ttk.LabelFrame(right, text="Simulation Controls", padding=8)
+        ctrl_frame = ttk.LabelFrame(mid, text="Simulation Controls", padding=8)
         ctrl_frame.pack(fill=tk.X, pady=(0, 8))
 
         c_row = ttk.Frame(ctrl_frame)
-        c_row.pack(fill=tk.X, pady=(0, 6))
-        self.play_btn = ttk.Button(c_row, text="Play", command=self._toggle_play)
+        c_row.pack(fill=tk.X, pady=(0, 4))
+        self.play_btn = ttk.Button(c_row, text="Play (Space)", command=self._toggle_play)
         self.play_btn.pack(side=tk.LEFT, expand=True, fill=tk.X, padx=(0, 4))
         ttk.Button(c_row, text="Step", command=self._step_once).pack(
             side=tk.LEFT, expand=True, fill=tk.X, padx=(0, 4)
@@ -123,6 +160,10 @@ class TestWindowV2:
         ttk.Button(c_row, text="Reset", command=self._reset_sim).pack(
             side=tk.LEFT, expand=True, fill=tk.X
         )
+
+        ttk.Button(
+            ctrl_frame, text="Next Epoch (N)", command=self._step_to_next_epoch
+        ).pack(fill=tk.X, pady=(0, 6))
 
         seed_row = ttk.Frame(ctrl_frame)
         seed_row.pack(fill=tk.X, pady=(0, 6))
@@ -148,20 +189,21 @@ class TestWindowV2:
         ).pack(fill=tk.X)
 
         # Live Metrics
-        m_frame = ttk.LabelFrame(right, text="Live Metrics", padding=8)
+        m_frame = ttk.LabelFrame(mid, text="Live Metrics", padding=8)
         m_frame.pack(fill=tk.X, pady=(0, 8))
 
         self.metrics_lbl = ttk.Label(m_frame, text="", justify=tk.LEFT, font=("Consolas", 10))
         self.metrics_lbl.pack(anchor=tk.W)
 
         # Legend
-        leg_frame = ttk.LabelFrame(right, text="Legend", padding=8)
+        leg_frame = ttk.LabelFrame(mid, text="Legend", padding=8)
         leg_frame.pack(fill=tk.X)
         ttk.Label(
             leg_frame,
             text="Solid line: streamed WaypointCommands\n"
                  "Fading tail: 5s robot trajectory\n"
-                 "Green sq: Storage Bay | Blue sq: Intake",
+                 "Green sq: Storage Bay | Blue sq: Intake\n"
+                 "Space: Pause/Resume | N: Next Epoch",
             justify=tk.LEFT,
         ).pack(anchor=tk.W)
 
@@ -169,7 +211,7 @@ class TestWindowV2:
         files = sorted(glob.glob("weights/*.pt"))
         self.weight_combo["values"] = files
         if files:
-            preferred = "weights/sgnn_best.pt"
+            preferred = "weights/sgnn_jti_best.pt"
             self.weight_var.set(preferred if preferred in files else files[0])
             self._load_selected_weights()
         else:
@@ -195,18 +237,26 @@ class TestWindowV2:
             self.weight_status.config(text="File not found", foreground="#e63946")
             return
         try:
-            model = SGNNOrchestratorNet(hidden_dim=64, num_substeps=4, horizon_steps=3).to(
-                self.device
-            )
-            model.load_state_dict(torch.load(path, map_location=self.device))
+            state_dict = torch.load(path, map_location=self.device)
+            is_dense = not any("lif" in k for k in state_dict.keys())
+            if is_dense:
+                model: torch.nn.Module = DenseGNNOrchestratorNet(hidden_dim=64).to(self.device)
+            else:
+                model = SGNNOrchestratorNet(hidden_dim=64, num_substeps=4).to(self.device)
+            model.load_state_dict(state_dict)
             model.eval()
             self.sgnn_model = model
             self.sgnn_policy = SGNNOrchestratorPolicy(
                 model=model, device=self.device, deterministic=True
             )
             self.sgnn_policy.reset()
+            self.probe.attach(model)
+            self.probe.reset()
+            self.inspector.set_probe(self.probe)
+            self.inspector.reset_view()
+            kind = "DenseGNN" if is_dense else "CT-SGNN"
             self.weight_status.config(
-                text=f"Loaded: {os.path.basename(path)} ({self.device})",
+                text=f"Loaded [{kind}]: {os.path.basename(path)} ({self.device})",
                 foreground="#2a9d8f",
             )
         except Exception as exc:
@@ -215,8 +265,10 @@ class TestWindowV2:
 
     def _reset_sim(self) -> None:
         self.running = False
-        self.play_btn.config(text="Play")
+        self.play_btn.config(text="Play (Space)")
         self.step_count = 0
+        self._last_orch_time = 0.0
+        self._last_epoch_captured = False
         self.sim.coarseness = float(self.coarse_var.get())
         states = self.sim.reset(
             seed=int(self.seed_var.get()),
@@ -226,6 +278,8 @@ class TestWindowV2:
         )
         if self.sgnn_policy is not None:
             self.sgnn_policy.reset()
+        self.probe.reset()
+        self.inspector.reset_view()
         self.trails = {
             rid: collections.deque([(st.x, st.y)], maxlen=TRAIL_MAXLEN)
             for rid, st in states.items()
@@ -234,7 +288,7 @@ class TestWindowV2:
 
     def _toggle_play(self) -> None:
         self.running = not self.running
-        self.play_btn.config(text="Pause" if self.running else "Play")
+        self.play_btn.config(text="Pause (Space)" if self.running else "Play (Space)")
         if self.running:
             self._loop()
 
@@ -244,18 +298,39 @@ class TestWindowV2:
         for _ in range(max(1, int(self.speed_var.get()))):
             if not self._step_once(redraw=False):
                 self.running = False
-                self.play_btn.config(text="Play")
+                self.play_btn.config(text="Play (Space)")
                 break
         self._draw()
         if self.running:
             self.root.after(40, self._loop)
 
+    def _step_to_next_epoch(self, max_steps: int = 500) -> Optional[DecisionSnapshot]:
+        """Step simulation forward until the next decision epoch snapshot, then pause."""
+        self.running = False
+        self.play_btn.config(text="Play (Space)")
+        captured: Optional[DecisionSnapshot] = None
+        for _ in range(max_steps):
+            alive = self._step_once(redraw=False)
+            if self._last_epoch_captured and len(self.probe.history) > 0:
+                captured = self.probe.history[-1]
+                break
+            if not alive:
+                break
+        self._draw()
+        return captured
+
     def _step_once(self, redraw: bool = True) -> bool:
         self.sim.coarseness = float(self.coarse_var.get())
+        self._last_epoch_captured = False
         if self.step_count % 5 == 0:
             choice = self.orch_var.get()
             if choice == "SGNN" and self.sgnn_policy is not None:
-                self.sgnn_policy.step_orchestrate(self.sim)
+                dt_k = max(DT, self.sim.sim_time - self._last_orch_time)
+                self._last_orch_time = self.sim.sim_time
+                snapshot = self.probe.step_and_capture(self.sgnn_policy, self.sim, dt_k=dt_k)
+                if snapshot is not None:
+                    self._last_epoch_captured = True
+                    self.inspector.update_snapshot(snapshot)
             elif choice == "Hungarian":
                 self.hungarian.step_orchestrate(self.sim)
             else:
