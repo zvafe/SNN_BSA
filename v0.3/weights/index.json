@@ -1,0 +1,1172 @@
+[
+  {
+    "version": 0,
+    "timestamp": "2026-11-27T18:53:20",
+    "stage": "option_a_legacy",
+    "fitness": 0.3785281777381897,
+    "unseen_deliv_rate": null,
+    "unseen_collisions": null,
+    "path": "weights/option_a_legacy_20261127_185320.pt",
+    "notes": "Migrated from best_snn_weights.pt"
+  },
+  {
+    "version": 1,
+    "timestamp": "2026-11-28T03:46:08",
+    "stage": "stage1_bc_warmstart",
+    "fitness": -13.12000030517578,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 433.3333435058594,
+    "path": "weights/option_b_v1_20261128_034608.pt",
+    "notes": "Stage 1 BC warm-start"
+  },
+  {
+    "version": 2,
+    "timestamp": "2026-11-28T03:46:36",
+    "stage": "stage_2a_mappo",
+    "fitness": -2.0600001525878904,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 64.66667175292969,
+    "path": "weights/option_b_v2_20261128_034636.pt",
+    "notes": "Improved unseen val at update 4"
+  },
+  {
+    "version": 3,
+    "timestamp": "2026-11-28T03:47:05",
+    "stage": "stage_2b_mappo",
+    "fitness": -1.65,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 51.0,
+    "path": "weights/option_b_v3_20261128_034705.pt",
+    "notes": "Improved unseen val at update 12"
+  },
+  {
+    "version": 4,
+    "timestamp": "2026-11-28T03:47:21",
+    "stage": "stage_2b_mappo",
+    "fitness": -0.8200000190734863,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 23.33333396911621,
+    "path": "weights/option_b_v4_20261128_034721.pt",
+    "notes": "Improved unseen val at update 16"
+  },
+  {
+    "version": 5,
+    "timestamp": "2026-11-28T03:47:53",
+    "stage": "stage_2c_mappo",
+    "fitness": -0.14000000059604645,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 0.6666666865348816,
+    "path": "weights/option_b_v5_20261128_034753.pt",
+    "notes": "Improved unseen val at update 24"
+  },
+  {
+    "version": 6,
+    "timestamp": "2026-11-28T15:45:49",
+    "stage": "stage1_bc_warmstart",
+    "fitness": -9.22000030517578,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 303.3333435058594,
+    "path": "weights/option_b_v6_20261128_154549.pt",
+    "notes": "Stage 1 BC warm-start"
+  },
+  {
+    "version": 7,
+    "timestamp": "2026-11-28T15:46:25",
+    "stage": "stage_2a_mappo",
+    "fitness": -3.7100001525878907,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 119.66667175292969,
+    "path": "weights/option_b_v7_20261128_154625.pt",
+    "notes": "Improved unseen val at update 4"
+  },
+  {
+    "version": 8,
+    "timestamp": "2026-11-28T15:46:56",
+    "stage": "stage_2b_mappo",
+    "fitness": -3.27,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 105.0,
+    "path": "weights/option_b_v8_20261128_154656.pt",
+    "notes": "Improved unseen val at update 12"
+  },
+  {
+    "version": 9,
+    "timestamp": "2026-11-28T15:47:11",
+    "stage": "stage_2b_mappo",
+    "fitness": -2.4200001525878907,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 76.66667175292969,
+    "path": "weights/option_b_v9_20261128_154711.pt",
+    "notes": "Improved unseen val at update 16"
+  },
+  {
+    "version": 10,
+    "timestamp": "2026-11-28T15:47:46",
+    "stage": "stage_2c_mappo",
+    "fitness": -1.7800000762939452,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 55.333335876464844,
+    "path": "weights/option_b_v10_20261128_154746.pt",
+    "notes": "Improved unseen val at update 24"
+  },
+  {
+    "version": 11,
+    "timestamp": "2026-11-28T15:48:02",
+    "stage": "stage_2c_mappo",
+    "fitness": -1.6400000381469728,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 50.66666793823242,
+    "path": "weights/option_b_v11_20261128_154802.pt",
+    "notes": "Improved unseen val at update 28"
+  },
+  {
+    "version": 12,
+    "timestamp": "2026-11-28T20:23:32",
+    "stage": "stage1_bc_warmstart",
+    "fitness": -3.0400000762939454,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 97.33333587646484,
+    "path": "weights/option_b_v12_20261128_202332.pt",
+    "notes": "Stage 1 BC warm-start (egocentric obs + symmetric [-1,1] actions)"
+  },
+  {
+    "version": 13,
+    "timestamp": "2026-11-28T20:52:11",
+    "stage": "stage1_bc_warmstart",
+    "fitness": -1.7303704643249511,
+    "unseen_deliv_rate": 0.37962961196899414,
+    "unseen_collisions": 66.33333587646484,
+    "path": "weights/option_b_v13_20261128_205211.pt",
+    "notes": "Stage 1 BC warm-start (egocentric obs + symmetric [-1,1] actions)"
+  },
+  {
+    "version": 14,
+    "timestamp": "2026-11-28T21:01:49",
+    "stage": "stage1_bc_warmstart",
+    "fitness": -0.5348148250579834,
+    "unseen_deliv_rate": 0.43518519401550293,
+    "unseen_collisions": 28.33333396911621,
+    "path": "weights/option_b_v14_20261128_210149.pt",
+    "notes": "Stage 1 BC warm-start (egocentric obs + symmetric [-1,1] actions + SNN homeostasis)"
+  },
+  {
+    "version": 15,
+    "timestamp": "2026-11-28T21:07:22",
+    "stage": "stage_2a_mappo",
+    "fitness": -1.793597927093506,
+    "unseen_deliv_rate": 0.6164021492004395,
+    "unseen_collisions": 76.33333587646484,
+    "path": "weights/option_b_v15_20261128_210722.pt",
+    "notes": "Improved unseen val (deliv>0.60) at update 6"
+  },
+  {
+    "version": 16,
+    "timestamp": "2026-11-28T21:09:21",
+    "stage": "stage_2a_mappo",
+    "fitness": 0.2765169038772583,
+    "unseen_deliv_rate": 0.8333333730697632,
+    "unseen_collisions": 15.666666984558105,
+    "path": "weights/option_b_v16_20261128_210921.pt",
+    "notes": "Improved unseen val (deliv>0.60) at update 8"
+  },
+  {
+    "version": 17,
+    "timestamp": "2026-11-28T21:11:15",
+    "stage": "stage_2a_mappo",
+    "fitness": 0.18384781980514522,
+    "unseen_deliv_rate": 0.785714328289032,
+    "unseen_collisions": 16.666667938232422,
+    "path": "weights/option_b_v17_20261128_211115.pt",
+    "notes": "Improved unseen val (deliv>0.60) at update 6"
+  },
+  {
+    "version": 18,
+    "timestamp": "2026-11-28T21:14:20",
+    "stage": "stage_2a_mappo",
+    "fitness": 0.5083503561019898,
+    "unseen_deliv_rate": 0.8333333730697632,
+    "unseen_collisions": 8.0,
+    "path": "weights/option_b_v18_20261128_211420.pt",
+    "notes": "Improved unseen val (deliv>0.60) at update 14"
+  },
+  {
+    "version": 19,
+    "timestamp": "2026-11-28T21:18:13",
+    "stage": "stage_2b_mappo",
+    "fitness": 0.5584705061912536,
+    "unseen_deliv_rate": 0.7870370745658875,
+    "unseen_collisions": 4.6666669845581055,
+    "path": "weights/option_b_v19_20261128_211813.pt",
+    "notes": "Improved unseen val (deliv>0.60) at update 20"
+  },
+  {
+    "version": 20,
+    "timestamp": "2026-11-28T21:18:34",
+    "stage": "stage_2a_mappo",
+    "fitness": 0.22105301284790038,
+    "unseen_deliv_rate": 0.7579364776611328,
+    "unseen_collisions": 14.333333969116211,
+    "path": "weights/option_b_v20_20261128_211834.pt",
+    "notes": "Improved unseen val (deliv>0.60) at update 14"
+  },
+  {
+    "version": 21,
+    "timestamp": "2026-11-28T21:20:09",
+    "stage": "stage_2a_mappo",
+    "fitness": 0.4768584823608399,
+    "unseen_deliv_rate": 0.7592592239379883,
+    "unseen_collisions": 6.0,
+    "path": "weights/option_b_v21_20261128_212009.pt",
+    "notes": "Improved unseen val (deliv>0.60) at update 16"
+  },
+  {
+    "version": 22,
+    "timestamp": "2026-11-28T21:24:43",
+    "stage": "stage_2b_mappo",
+    "fitness": 0.7145221362113953,
+    "unseen_deliv_rate": 0.805555522441864,
+    "unseen_collisions": 0.0,
+    "path": "weights/option_b_v22_20261128_212443.pt",
+    "notes": "Improved unseen val (deliv>0.60) at update 22"
+  },
+  {
+    "version": 23,
+    "timestamp": "2026-11-28T23:19:32",
+    "stage": "stage_2a_mappo",
+    "fitness": 0.6060423736572265,
+    "unseen_deliv_rate": 0.7592592239379883,
+    "unseen_collisions": 6,
+    "path": "/home/andy/snn_project/weights/option_b_v23_20261128_231932.pt",
+    "notes": ""
+  },
+  {
+    "version": 24,
+    "timestamp": "2026-11-28T23:20:47",
+    "stage": "stage_2a_mappo",
+    "fitness": 0.5745036044120788,
+    "unseen_deliv_rate": 0.7870370745658875,
+    "unseen_collisions": 12,
+    "path": "/home/andy/snn_project/weights/option_b_v24_20261128_232047.pt",
+    "notes": ""
+  },
+  {
+    "version": 25,
+    "timestamp": "2026-11-28T23:21:38",
+    "stage": "stage_2b_mappo",
+    "fitness": 0.554070222377777,
+    "unseen_deliv_rate": 0.7870370745658875,
+    "unseen_collisions": 14,
+    "path": "/home/andy/snn_project/weights/option_b_v25_20261128_232138.pt",
+    "notes": ""
+  },
+  {
+    "version": 26,
+    "timestamp": "2026-11-28T23:22:23",
+    "stage": "stage_2c_mappo",
+    "fitness": 0.0026984477043151545,
+    "unseen_deliv_rate": 0.6626984477043152,
+    "unseen_collisions": 54,
+    "path": "/home/andy/snn_project/weights/option_b_v26_20261128_232223.pt",
+    "notes": ""
+  },
+  {
+    "version": 27,
+    "timestamp": "2026-11-28T23:22:32",
+    "stage": "stage_2c_mappo",
+    "fitness": 0.584010612487793,
+    "unseen_deliv_rate": 0.7486772537231445,
+    "unseen_collisions": 6,
+    "path": "/home/andy/snn_project/weights/option_b_v27_20261128_232232.pt",
+    "notes": ""
+  },
+  {
+    "version": 28,
+    "timestamp": "2026-11-28T23:25:30",
+    "stage": "stage_2a_mappo",
+    "fitness": 0.49613575720787045,
+    "unseen_deliv_rate": 0.6455026865005493,
+    "unseen_collisions": 4,
+    "path": "/home/andy/snn_project/weights/option_b_v28_20261128_232530.pt",
+    "notes": ""
+  },
+  {
+    "version": 29,
+    "timestamp": "2026-11-28T23:26:38",
+    "stage": "stage_2b_mappo",
+    "fitness": 0.41343916416168214,
+    "unseen_deliv_rate": 0.6534391641616821,
+    "unseen_collisions": 12,
+    "path": "/home/andy/snn_project/weights/option_b_v29_20261128_232638.pt",
+    "notes": ""
+  },
+  {
+    "version": 30,
+    "timestamp": "2026-11-28T23:27:11",
+    "stage": "stage_2b_mappo",
+    "fitness": 0.24544209241867065,
+    "unseen_deliv_rate": 0.7301587462425232,
+    "unseen_collisions": 38,
+    "path": "/home/andy/snn_project/weights/option_b_v30_20261128_232711.pt",
+    "notes": ""
+  },
+  {
+    "version": 31,
+    "timestamp": "2026-11-28T23:28:21",
+    "stage": "stage_2c_mappo",
+    "fitness": 0.21806920528411863,
+    "unseen_deliv_rate": 0.6455026865005493,
+    "unseen_collisions": 32,
+    "path": "/home/andy/snn_project/weights/option_b_v31_20261128_232821.pt",
+    "notes": ""
+  },
+  {
+    "version": 32,
+    "timestamp": "2026-11-28T23:28:56",
+    "stage": "stage_2c_mappo",
+    "fitness": 0.48216975975036624,
+    "unseen_deliv_rate": 0.7579364776611328,
+    "unseen_collisions": 17,
+    "path": "/home/andy/snn_project/weights/option_b_v32_20261128_232856.pt",
+    "notes": ""
+  },
+  {
+    "version": 33,
+    "timestamp": "2026-11-28T23:29:14",
+    "stage": "stage_2c_mappo",
+    "fitness": -0.26219084930419917,
+    "unseen_deliv_rate": 0.7592592239379883,
+    "unseen_collisions": 93,
+    "path": "/home/andy/snn_project/weights/option_b_v33_20261128_232914.pt",
+    "notes": ""
+  },
+  {
+    "version": 34,
+    "timestamp": "2026-11-28T23:44:31",
+    "stage": "stage_2a_mappo",
+    "fitness": 0.5063104972839355,
+    "unseen_deliv_rate": 0.6256613731384277,
+    "unseen_collisions": 0,
+    "path": "/home/andy/snn_project/weights/option_b_v34_20261128_234431.pt",
+    "notes": ""
+  },
+  {
+    "version": 35,
+    "timestamp": "2026-11-28T23:45:15",
+    "stage": "stage_2b_mappo",
+    "fitness": 0.6270178792476654,
+    "unseen_deliv_rate": 0.7685185670852661,
+    "unseen_collisions": 4,
+    "path": "/home/andy/snn_project/weights/option_b_v35_20261128_234515.pt",
+    "notes": ""
+  },
+  {
+    "version": 36,
+    "timestamp": "2026-11-28T23:45:57",
+    "stage": "stage_2c_mappo",
+    "fitness": 0.36481546878814697,
+    "unseen_deliv_rate": 0.6917989253997803,
+    "unseen_collisions": 22,
+    "path": "/home/andy/snn_project/weights/option_b_v36_20261128_234557.pt",
+    "notes": ""
+  },
+  {
+    "version": 37,
+    "timestamp": "2026-11-28T23:46:05",
+    "stage": "stage_2c_mappo",
+    "fitness": 0.2726085810661316,
+    "unseen_deliv_rate": 0.7301587462425232,
+    "unseen_collisions": 35,
+    "path": "/home/andy/snn_project/weights/option_b_v37_20261128_234605.pt",
+    "notes": ""
+  },
+  {
+    "version": 38,
+    "timestamp": "2026-11-28T23:54:39",
+    "stage": "stage_2a_mappo",
+    "fitness": 0.5622108645439148,
+    "unseen_deliv_rate": 0.7777778506278992,
+    "unseen_collisions": 12,
+    "path": "/home/andy/snn_project/weights/option_b_v38_20261128_235439.pt",
+    "notes": ""
+  },
+  {
+    "version": 39,
+    "timestamp": "2026-11-28T23:55:33",
+    "stage": "stage_2b_mappo",
+    "fitness": 0.46561749553680415,
+    "unseen_deliv_rate": 0.7394180297851562,
+    "unseen_collisions": 16,
+    "path": "/home/andy/snn_project/weights/option_b_v39_20261128_235533.pt",
+    "notes": ""
+  },
+  {
+    "version": 40,
+    "timestamp": "2026-11-28T23:56:27",
+    "stage": "stage_2c_mappo",
+    "fitness": 0.4333327040672303,
+    "unseen_deliv_rate": 0.7208995223045349,
+    "unseen_collisions": 18,
+    "path": "/home/andy/snn_project/weights/option_b_v40_20261128_235627.pt",
+    "notes": ""
+  },
+  {
+    "version": 41,
+    "timestamp": "2026-11-28T23:56:42",
+    "stage": "stage_2c_mappo",
+    "fitness": 0.5008770809173584,
+    "unseen_deliv_rate": 0.7486772537231445,
+    "unseen_collisions": 14,
+    "path": "/home/andy/snn_project/weights/option_b_v41_20261128_235642.pt",
+    "notes": ""
+  },
+  {
+    "version": 42,
+    "timestamp": "2026-11-28T23:57:22",
+    "stage": "stage_2c_mappo",
+    "fitness": 0.5896934213638305,
+    "unseen_deliv_rate": 0.7777778506278992,
+    "unseen_collisions": 8,
+    "path": "/home/andy/snn_project/weights/option_b_v42_20261128_235722.pt",
+    "notes": ""
+  },
+  {
+    "version": 43,
+    "timestamp": "2026-11-28T23:58:10",
+    "stage": "stage_2a_mappo",
+    "fitness": 0.4825396990776062,
+    "unseen_deliv_rate": 0.682539701461792,
+    "unseen_collisions": 8,
+    "path": "/home/andy/snn_project/weights/option_b_v43_20261128_235810.pt",
+    "notes": ""
+  },
+  {
+    "version": 44,
+    "timestamp": "2026-11-28T23:59:12",
+    "stage": "stage_2b_mappo",
+    "fitness": 0.6552830581665039,
+    "unseen_deliv_rate": 0.75,
+    "unseen_collisions": 0,
+    "path": "/home/andy/snn_project/weights/option_b_v44_20261128_235912.pt",
+    "notes": ""
+  },
+  {
+    "version": 45,
+    "timestamp": "2026-11-29T00:00:08",
+    "stage": "stage_2c_mappo",
+    "fitness": 0.5174730153083801,
+    "unseen_deliv_rate": 0.7116402387619019,
+    "unseen_collisions": 8,
+    "path": "/home/andy/snn_project/weights/option_b_v45_20261129_000008.pt",
+    "notes": ""
+  },
+  {
+    "version": 46,
+    "timestamp": "2026-11-29T00:00:34",
+    "stage": "stage_2c_mappo",
+    "fitness": 0.6803027300834655,
+    "unseen_deliv_rate": 0.7870370745658875,
+    "unseen_collisions": 0,
+    "path": "/home/andy/snn_project/weights/option_b_v46_20261129_000034.pt",
+    "notes": ""
+  },
+  {
+    "version": 47,
+    "timestamp": "2026-11-29T01:26:44",
+    "stage": "stage1_bc",
+    "fitness": 0.1533862638473511,
+    "unseen_deliv_rate": 0.49338626861572266,
+    "unseen_collisions": 22,
+    "path": "/home/andy/snn_project/weights/option_b_v47_20261129_012644.pt",
+    "notes": ""
+  },
+  {
+    "version": 48,
+    "timestamp": "2026-11-29T01:27:31",
+    "stage": "stage_2a_mappo",
+    "fitness": 0.23100530862808227,
+    "unseen_deliv_rate": 0.5410053133964539,
+    "unseen_collisions": 19,
+    "path": "/home/andy/snn_project/weights/option_b_v48_20261129_012731.pt",
+    "notes": ""
+  },
+  {
+    "version": 49,
+    "timestamp": "2026-11-29T01:29:50",
+    "stage": "stage_2b_mappo",
+    "fitness": 0.14952381134033205,
+    "unseen_deliv_rate": 0.5595238208770752,
+    "unseen_collisions": 29,
+    "path": "/home/andy/snn_project/weights/option_b_v49_20261129_012950.pt",
+    "notes": ""
+  },
+  {
+    "version": 50,
+    "timestamp": "2026-11-29T01:31:46",
+    "stage": "stage_2c_mappo",
+    "fitness": 0.2220515594482422,
+    "unseen_deliv_rate": 0.6164021492004395,
+    "unseen_collisions": 28,
+    "path": "/home/andy/snn_project/weights/option_b_v50_20261129_013146.pt",
+    "notes": ""
+  },
+  {
+    "version": 51,
+    "timestamp": "2026-12-02T14:35:46",
+    "stage": "stage1_bc",
+    "fitness": -0.7300000190734863,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 61,
+    "path": "/home/andy/snn_project/weights/option_b_v51_20261202_143546.pt",
+    "notes": ""
+  },
+  {
+    "version": 52,
+    "timestamp": "2026-12-02T14:50:39",
+    "stage": "stage1_bc",
+    "fitness": -0.9,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 78,
+    "path": "/home/andy/snn_project/weights/option_b_v52_20261202_145039.pt",
+    "notes": ""
+  },
+  {
+    "version": 53,
+    "timestamp": "2026-12-02T15:05:02",
+    "stage": "stage1_bc",
+    "fitness": -1.5523810240626337,
+    "unseen_deliv_rate": 0.0476190522313118,
+    "unseen_collisions": 148,
+    "path": "/home/andy/snn_project/weights/option_b_v53_20261202_150502.pt",
+    "notes": ""
+  },
+  {
+    "version": 54,
+    "timestamp": "2026-12-02T15:46:15",
+    "stage": "stage1_bc",
+    "fitness": -0.1353439152240753,
+    "unseen_deliv_rate": 0.08465608954429626,
+    "unseen_collisions": 10,
+    "path": "/home/andy/snn_project/weights/option_b_v54_20261202_154615.pt",
+    "notes": ""
+  },
+  {
+    "version": 55,
+    "timestamp": "2026-12-02T15:47:55",
+    "stage": "stage_2a_mappo",
+    "fitness": -0.19248676121234892,
+    "unseen_deliv_rate": 0.22751323878765106,
+    "unseen_collisions": 30,
+    "path": "/home/andy/snn_project/weights/option_b_v55_20261202_154755.pt",
+    "notes": ""
+  },
+  {
+    "version": 56,
+    "timestamp": "2026-12-02T15:49:26",
+    "stage": "stage_2a_mappo",
+    "fitness": 0.09365080356597899,
+    "unseen_deliv_rate": 0.2936508059501648,
+    "unseen_collisions": 8,
+    "path": "/home/andy/snn_project/weights/option_b_v56_20261202_154926.pt",
+    "notes": ""
+  },
+  {
+    "version": 57,
+    "timestamp": "2026-12-02T15:54:03",
+    "stage": "stage_2a_mappo",
+    "fitness": 0.11814817428588867,
+    "unseen_deliv_rate": 0.39814817905426025,
+    "unseen_collisions": 16,
+    "path": "/home/andy/snn_project/weights/option_b_v57_20261202_155403.pt",
+    "notes": ""
+  },
+  {
+    "version": 58,
+    "timestamp": "2026-12-02T16:27:00",
+    "stage": "stage1_bc",
+    "fitness": -0.4047619050741196,
+    "unseen_deliv_rate": 0.0952381044626236,
+    "unseen_collisions": 38,
+    "path": "/home/andy/snn_project/weights/option_b_v58_20261202_162700.pt",
+    "notes": ""
+  },
+  {
+    "version": 59,
+    "timestamp": "2026-12-02T16:28:08",
+    "stage": "stage_2a_3robots",
+    "fitness": -0.38714284539222715,
+    "unseen_deliv_rate": 0.142857164144516,
+    "unseen_collisions": 41,
+    "path": "/home/andy/snn_project/weights/option_b_v59_20261202_162808.pt",
+    "notes": ""
+  },
+  {
+    "version": 60,
+    "timestamp": "2026-12-02T16:28:56",
+    "stage": "stage_2a_3robots",
+    "fitness": -0.3866666567325592,
+    "unseen_deliv_rate": 0.3333333432674408,
+    "unseen_collisions": 60,
+    "path": "/home/andy/snn_project/weights/option_b_v60_20261202_162856.pt",
+    "notes": ""
+  },
+  {
+    "version": 61,
+    "timestamp": "2026-12-02T16:29:44",
+    "stage": "stage_2a_3robots",
+    "fitness": -0.3381481194496154,
+    "unseen_deliv_rate": 0.3518518805503845,
+    "unseen_collisions": 57,
+    "path": "/home/andy/snn_project/weights/option_b_v61_20261202_162944.pt",
+    "notes": ""
+  },
+  {
+    "version": 62,
+    "timestamp": "2026-12-02T16:32:14",
+    "stage": "stage_2a_3robots",
+    "fitness": 0.011005303859710713,
+    "unseen_deliv_rate": 0.5410053133964539,
+    "unseen_collisions": 41,
+    "path": "/home/andy/snn_project/weights/option_b_v62_20261202_163214.pt",
+    "notes": ""
+  },
+  {
+    "version": 63,
+    "timestamp": "2026-12-02T16:33:11",
+    "stage": "stage_2b_4robots",
+    "fitness": -0.21634919404983521,
+    "unseen_deliv_rate": 0.2936508059501648,
+    "unseen_collisions": 39,
+    "path": "/home/andy/snn_project/weights/option_b_v63_20261202_163311.pt",
+    "notes": ""
+  },
+  {
+    "version": 64,
+    "timestamp": "2026-12-02T16:33:59",
+    "stage": "stage_2b_4robots",
+    "fitness": -0.12497354149818418,
+    "unseen_deliv_rate": 0.4550264775753021,
+    "unseen_collisions": 46,
+    "path": "/home/andy/snn_project/weights/option_b_v64_20261202_163359.pt",
+    "notes": ""
+  },
+  {
+    "version": 65,
+    "timestamp": "2026-12-02T16:37:19",
+    "stage": "stage_2c_6robots",
+    "fitness": -0.20931214928627012,
+    "unseen_deliv_rate": 0.33068785071372986,
+    "unseen_collisions": 42,
+    "path": "/home/andy/snn_project/weights/option_b_v65_20261202_163719.pt",
+    "notes": ""
+  },
+  {
+    "version": 66,
+    "timestamp": "2026-12-02T16:38:08",
+    "stage": "stage_2c_6robots",
+    "fitness": -0.11497352242469783,
+    "unseen_deliv_rate": 0.4550264775753021,
+    "unseen_collisions": 45,
+    "path": "/home/andy/snn_project/weights/option_b_v66_20261202_163808.pt",
+    "notes": ""
+  },
+  {
+    "version": 67,
+    "timestamp": "2026-12-02T16:44:42",
+    "stage": "stage_2c_6robots",
+    "fitness": 0.21026459217071536,
+    "unseen_deliv_rate": 0.5502645969390869,
+    "unseen_collisions": 22,
+    "path": "/home/andy/snn_project/weights/option_b_v67_20261202_164442.pt",
+    "notes": ""
+  },
+  {
+    "version": 68,
+    "timestamp": "2026-12-02T18:04:13",
+    "stage": "stage1_bc",
+    "fitness": 0.21026459217071536,
+    "unseen_deliv_rate": 0.5502645969390869,
+    "unseen_collisions": 22,
+    "path": "/home/andy/snn_project/weights/option_b_v68_20261202_180413.pt",
+    "notes": ""
+  },
+  {
+    "version": 69,
+    "timestamp": "2026-12-02T18:07:50",
+    "stage": "stage1_bc",
+    "fitness": 0.21026459217071536,
+    "unseen_deliv_rate": 0.5502645969390869,
+    "unseen_collisions": 22,
+    "path": "/home/andy/snn_project/weights/option_b_v69_20261202_180750.pt",
+    "notes": ""
+  },
+  {
+    "version": 70,
+    "timestamp": "2026-12-02T18:08:40",
+    "stage": "stage_2a_3robots",
+    "fitness": -0.03962962150573729,
+    "unseen_deliv_rate": 0.37037038803100586,
+    "unseen_collisions": 29,
+    "path": "/home/andy/snn_project/weights/option_b_v70_20261202_180840.pt",
+    "notes": ""
+  },
+  {
+    "version": 71,
+    "timestamp": "2026-12-02T18:09:24",
+    "stage": "stage_2a_3robots",
+    "fitness": -0.12052909374237059,
+    "unseen_deliv_rate": 0.3994709253311157,
+    "unseen_collisions": 40,
+    "path": "/home/andy/snn_project/weights/option_b_v71_20261202_180924.pt",
+    "notes": ""
+  },
+  {
+    "version": 72,
+    "timestamp": "2026-12-02T18:10:07",
+    "stage": "stage_2a_3robots",
+    "fitness": 0.007089960575103749,
+    "unseen_deliv_rate": 0.4470899701118469,
+    "unseen_collisions": 32,
+    "path": "/home/andy/snn_project/weights/option_b_v72_20261202_181007.pt",
+    "notes": ""
+  },
+  {
+    "version": 73,
+    "timestamp": "2026-12-02T18:13:15",
+    "stage": "stage_2b_4robots",
+    "fitness": -0.07560847759246825,
+    "unseen_deliv_rate": 0.28439152240753174,
+    "unseen_collisions": 24,
+    "path": "/home/andy/snn_project/weights/option_b_v73_20261202_181315.pt",
+    "notes": ""
+  },
+  {
+    "version": 74,
+    "timestamp": "2026-12-02T18:14:43",
+    "stage": "stage_2b_4robots",
+    "fitness": 0.04486774206161498,
+    "unseen_deliv_rate": 0.4748677611351013,
+    "unseen_collisions": 31,
+    "path": "/home/andy/snn_project/weights/option_b_v74_20261202_181443.pt",
+    "notes": ""
+  },
+  {
+    "version": 75,
+    "timestamp": "2026-12-02T18:16:58",
+    "stage": "stage1_bc",
+    "fitness": 0.21026459217071536,
+    "unseen_deliv_rate": 0.5502645969390869,
+    "unseen_collisions": 22,
+    "path": "/home/andy/snn_project/weights/option_b_v75_20261202_181658.pt",
+    "notes": ""
+  },
+  {
+    "version": 76,
+    "timestamp": "2026-12-02T18:17:49",
+    "stage": "stage_2a_6robots",
+    "fitness": 0.01962967157363893,
+    "unseen_deliv_rate": 0.3796296715736389,
+    "unseen_collisions": 24,
+    "path": "/home/andy/snn_project/weights/option_b_v76_20261202_181749.pt",
+    "notes": ""
+  },
+  {
+    "version": 77,
+    "timestamp": "2026-12-02T18:20:03",
+    "stage": "stage_2a_6robots",
+    "fitness": -0.2876719784736633,
+    "unseen_deliv_rate": 0.5423280596733093,
+    "unseen_collisions": 71,
+    "path": "/home/andy/snn_project/weights/option_b_v77_20261202_182003.pt",
+    "notes": ""
+  },
+  {
+    "version": 78,
+    "timestamp": "2026-12-02T18:22:21",
+    "stage": "stage_2a_6robots",
+    "fitness": 0.05878304481506347,
+    "unseen_deliv_rate": 0.5687830448150635,
+    "unseen_collisions": 39,
+    "path": "/home/andy/snn_project/weights/option_b_v78_20261202_182221.pt",
+    "notes": ""
+  },
+  {
+    "version": 79,
+    "timestamp": "2026-12-02T18:35:37",
+    "stage": "stage1_bc",
+    "fitness": 0.05878304481506347,
+    "unseen_deliv_rate": 0.5687830448150635,
+    "unseen_collisions": 39,
+    "path": "/home/andy/snn_project/weights/option_b_v79_20261202_183537.pt",
+    "notes": ""
+  },
+  {
+    "version": 80,
+    "timestamp": "2026-12-02T18:36:27",
+    "stage": "stage_2a_6robots",
+    "fitness": 0.09502647757530214,
+    "unseen_deliv_rate": 0.4550264775753021,
+    "unseen_collisions": 24,
+    "path": "/home/andy/snn_project/weights/option_b_v80_20261202_183627.pt",
+    "notes": ""
+  },
+  {
+    "version": 81,
+    "timestamp": "2026-12-02T18:41:54",
+    "stage": "stage1_bc",
+    "fitness": 0.05878304481506347,
+    "unseen_deliv_rate": 0.5687830448150635,
+    "unseen_collisions": 39,
+    "path": "/home/andy/snn_project/weights/option_b_v81_20261202_184154.pt",
+    "notes": ""
+  },
+  {
+    "version": 82,
+    "timestamp": "2026-12-02T18:42:44",
+    "stage": "stage_2a_6robots",
+    "fitness": -0.22661373138427732,
+    "unseen_deliv_rate": 0.49338626861572266,
+    "unseen_collisions": 60,
+    "path": "/home/andy/snn_project/weights/option_b_v82_20261202_184244.pt",
+    "notes": ""
+  },
+  {
+    "version": 83,
+    "timestamp": "2026-12-02T18:44:14",
+    "stage": "stage_2a_6robots",
+    "fitness": 0.22978225278854372,
+    "unseen_deliv_rate": 0.5687831044197083,
+    "unseen_collisions": 22,
+    "path": "/home/andy/snn_project/weights/option_b_v83_20261202_184414.pt",
+    "notes": ""
+  },
+  {
+    "version": 84,
+    "timestamp": "2026-12-02T19:08:14",
+    "stage": "stage1_bc",
+    "fitness": -0.3,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 18,
+    "path": "/home/andy/snn_project/weights/option_b_v84_20261202_190814.pt",
+    "notes": ""
+  },
+  {
+    "version": 85,
+    "timestamp": "2026-12-02T19:15:06",
+    "stage": "stage1_bc",
+    "fitness": 0.05878304481506347,
+    "unseen_deliv_rate": 0.5687830448150635,
+    "unseen_collisions": 39,
+    "path": "/home/andy/snn_project/weights/option_b_v85_20261202_191506.pt",
+    "notes": ""
+  },
+  {
+    "version": 86,
+    "timestamp": "2026-12-02T19:15:56",
+    "stage": "stage_2a_6robots",
+    "fitness": -0.054973522424697885,
+    "unseen_deliv_rate": 0.4550264775753021,
+    "unseen_collisions": 39,
+    "path": "/home/andy/snn_project/weights/option_b_v86_20261202_191556.pt",
+    "notes": ""
+  },
+  {
+    "version": 87,
+    "timestamp": "2026-12-02T19:16:41",
+    "stage": "stage_2a_6robots",
+    "fitness": 0.21788363218307494,
+    "unseen_deliv_rate": 0.5978836417198181,
+    "unseen_collisions": 26,
+    "path": "/home/andy/snn_project/weights/option_b_v87_20261202_191641.pt",
+    "notes": ""
+  },
+  {
+    "version": 88,
+    "timestamp": "2026-12-02T19:33:21",
+    "stage": "stage1_bc",
+    "fitness": -1.9700000381469724,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 185,
+    "path": "/home/andy/snn_project/weights/option_b_v88_20261202_193321.pt",
+    "notes": ""
+  },
+  {
+    "version": 89,
+    "timestamp": "2026-12-02T19:39:16",
+    "stage": "stage_2a_3robots",
+    "fitness": -1.2607408169656993,
+    "unseen_deliv_rate": 0.009259259328246117,
+    "unseen_collisions": 115,
+    "path": "/home/andy/snn_project/weights/option_b_v89_20261202_193916.pt",
+    "notes": ""
+  },
+  {
+    "version": 90,
+    "timestamp": "2026-12-02T19:52:34",
+    "stage": "stage1_bc",
+    "fitness": -0.9400000190734863,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 82,
+    "path": "/home/andy/snn_project/weights/option_b_v90_20261202_195234.pt",
+    "notes": ""
+  },
+  {
+    "version": 91,
+    "timestamp": "2026-12-02T19:54:06",
+    "stage": "stage1_bc",
+    "fitness": 0.21788363218307494,
+    "unseen_deliv_rate": 0.5978836417198181,
+    "unseen_collisions": 26,
+    "path": "/home/andy/snn_project/weights/option_b_v91_20261202_195406.pt",
+    "notes": ""
+  },
+  {
+    "version": 92,
+    "timestamp": "2026-12-02T19:54:50",
+    "stage": "stage_2a_6robots",
+    "fitness": -2.1907408169656994,
+    "unseen_deliv_rate": 0.009259259328246117,
+    "unseen_collisions": 208,
+    "path": "/home/andy/snn_project/weights/option_b_v92_20261202_195450.pt",
+    "notes": ""
+  },
+  {
+    "version": 93,
+    "timestamp": "2026-12-02T19:55:08",
+    "stage": "stage_2a_6robots",
+    "fitness": -0.03497354149818421,
+    "unseen_deliv_rate": 0.4550264775753021,
+    "unseen_collisions": 37,
+    "path": "/home/andy/snn_project/weights/option_b_v93_20261202_195508.pt",
+    "notes": ""
+  },
+  {
+    "version": 94,
+    "timestamp": "2026-12-02T19:56:06",
+    "stage": "stage_2a_6robots",
+    "fitness": -0.0766137313842773,
+    "unseen_deliv_rate": 0.49338626861572266,
+    "unseen_collisions": 45,
+    "path": "/home/andy/snn_project/weights/option_b_v94_20261202_195606.pt",
+    "notes": ""
+  },
+  {
+    "version": 95,
+    "timestamp": "2026-12-02T21:22:34",
+    "stage": "stage1_bc",
+    "fitness": -0.3,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 18,
+    "path": "/home/andy/snn_project/weights/option_b_v95_20261202_212234.pt",
+    "notes": ""
+  },
+  {
+    "version": 96,
+    "timestamp": "2026-12-02T21:23:37",
+    "stage": "stage_2a_6robots",
+    "fitness": -0.8023809668421745,
+    "unseen_deliv_rate": 0.0476190522313118,
+    "unseen_collisions": 73,
+    "path": "/home/andy/snn_project/weights/option_b_v96_20261202_212337.pt",
+    "notes": ""
+  },
+  {
+    "version": 97,
+    "timestamp": "2026-12-02T21:24:27",
+    "stage": "stage_2a_6robots",
+    "fitness": -0.16052908420562745,
+    "unseen_deliv_rate": 0.3994709253311157,
+    "unseen_collisions": 44,
+    "path": "/home/andy/snn_project/weights/option_b_v97_20261202_212427.pt",
+    "notes": ""
+  },
+  {
+    "version": 98,
+    "timestamp": "2026-12-02T21:26:48",
+    "stage": "stage_2a_6robots",
+    "fitness": 0.056666686534881605,
+    "unseen_deliv_rate": 0.4166666865348816,
+    "unseen_collisions": 24,
+    "path": "/home/andy/snn_project/weights/option_b_v98_20261202_212648.pt",
+    "notes": ""
+  },
+  {
+    "version": 99,
+    "timestamp": "2026-12-02T21:27:38",
+    "stage": "stage1_bc",
+    "fitness": -0.3,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 18,
+    "path": "/home/andy/snn_project/weights/option_b_v99_20261202_212738.pt",
+    "notes": ""
+  },
+  {
+    "version": 100,
+    "timestamp": "2026-12-02T21:28:43",
+    "stage": "stage1_bc",
+    "fitness": -0.3,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 18,
+    "path": "/home/andy/snn_project/weights/option_b_v100_20261202_212843.pt",
+    "notes": ""
+  },
+  {
+    "version": 101,
+    "timestamp": "2026-12-02T21:29:22",
+    "stage": "stage1_bc",
+    "fitness": -0.3,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 18,
+    "path": "/home/andy/snn_project/weights/option_b_v101_20261202_212922.pt",
+    "notes": ""
+  },
+  {
+    "version": 102,
+    "timestamp": "2026-12-02T21:30:13",
+    "stage": "stage_2a_6robots",
+    "fitness": -0.6571428740024566,
+    "unseen_deliv_rate": 0.142857164144516,
+    "unseen_collisions": 68,
+    "path": "/home/andy/snn_project/weights/option_b_v102_20261202_213013.pt",
+    "notes": ""
+  },
+  {
+    "version": 103,
+    "timestamp": "2026-12-02T21:31:01",
+    "stage": "stage_2a_6robots",
+    "fitness": -0.25666666626930235,
+    "unseen_deliv_rate": 0.3333333432674408,
+    "unseen_collisions": 47,
+    "path": "/home/andy/snn_project/weights/option_b_v103_20261202_213101.pt",
+    "notes": ""
+  },
+  {
+    "version": 104,
+    "timestamp": "2026-12-02T21:31:47",
+    "stage": "stage_2a_6robots",
+    "fitness": -0.26740742206573487,
+    "unseen_deliv_rate": 0.34259259700775146,
+    "unseen_collisions": 49,
+    "path": "/home/andy/snn_project/weights/option_b_v104_20261202_213147.pt",
+    "notes": ""
+  },
+  {
+    "version": 105,
+    "timestamp": "2026-12-02T21:32:37",
+    "stage": "stage1_bc",
+    "fitness": -0.3,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 18,
+    "path": "/home/andy/snn_project/weights/option_b_v105_20261202_213237.pt",
+    "notes": ""
+  },
+  {
+    "version": 106,
+    "timestamp": "2026-12-02T21:34:16",
+    "stage": "stage_2a_6robots",
+    "fitness": -0.630264590382576,
+    "unseen_deliv_rate": 0.19973544776439667,
+    "unseen_collisions": 71,
+    "path": "/home/andy/snn_project/weights/option_b_v106_20261202_213416.pt",
+    "notes": ""
+  },
+  {
+    "version": 107,
+    "timestamp": "2026-12-02T21:35:03",
+    "stage": "stage_2a_6robots",
+    "fitness": -0.11428572058677672,
+    "unseen_deliv_rate": 0.2857142984867096,
+    "unseen_collisions": 28,
+    "path": "/home/andy/snn_project/weights/option_b_v107_20261202_213503.pt",
+    "notes": ""
+  },
+  {
+    "version": 108,
+    "timestamp": "2026-12-02T21:35:50",
+    "stage": "stage_2a_6robots",
+    "fitness": -0.3694708657264709,
+    "unseen_deliv_rate": 0.35052913427352905,
+    "unseen_collisions": 60,
+    "path": "/home/andy/snn_project/weights/option_b_v108_20261202_213550.pt",
+    "notes": ""
+  },
+  {
+    "version": 109,
+    "timestamp": "2026-12-02T21:41:18",
+    "stage": "stage1_bc",
+    "fitness": -0.3,
+    "unseen_deliv_rate": 0.0,
+    "unseen_collisions": 18,
+    "path": "/home/andy/snn_project/weights/option_b_v109_20261202_214118.pt",
+    "notes": ""
+  },
+  {
+    "version": 110,
+    "timestamp": "2026-12-02T21:42:10",
+    "stage": "stage_2a_6robots",
+    "fitness": -1.0286243665218353,
+    "unseen_deliv_rate": 0.16137567162513733,
+    "unseen_collisions": 107,
+    "path": "/home/andy/snn_project/weights/option_b_v110_20261202_214210.pt",
+    "notes": ""
+  },
+  {
+    "version": 111,
+    "timestamp": "2026-12-02T21:42:58",
+    "stage": "stage_2a_6robots",
+    "fitness": -0.3819047844409943,
+    "unseen_deliv_rate": 0.2380952537059784,
+    "unseen_collisions": 50,
+    "path": "/home/andy/snn_project/weights/option_b_v111_20261202_214258.pt",
+    "notes": ""
+  },
+  {
+    "version": 112,
+    "timestamp": "2026-12-02T21:44:31",
+    "stage": "stage_2a_6robots",
+    "fitness": -0.10873014926910396,
+    "unseen_deliv_rate": 0.341269850730896,
+    "unseen_collisions": 33,
+    "path": "/home/andy/snn_project/weights/option_b_v112_20261202_214431.pt",
+    "notes": ""
+  },
+  {
+    "version": 113,
+    "timestamp": "2026-12-02T21:46:05",
+    "stage": "stage_2a_6robots",
+    "fitness": 0.07037038803100587,
+    "unseen_deliv_rate": 0.37037038803100586,
+    "unseen_collisions": 18,
+    "path": "/home/andy/snn_project/weights/option_b_v113_20261202_214605.pt",
+    "notes": ""
+  },
+  {
+    "version": 114,
+    "timestamp": "2026-12-02T21:47:39",
+    "stage": "stage_2a_6robots",
+    "fitness": 0.016507940292358414,
+    "unseen_deliv_rate": 0.4365079402923584,
+    "unseen_collisions": 30,
+    "path": "/home/andy/snn_project/weights/option_b_v114_20261202_214739.pt",
+    "notes": ""
+  },
+  {
+    "version": 115,
+    "timestamp": "2026-12-02T21:50:01",
+    "stage": "stage_2a_6robots",
+    "fitness": 0.11026458740234374,
+    "unseen_deliv_rate": 0.5502645969390869,
+    "unseen_collisions": 32,
+    "path": "/home/andy/snn_project/weights/option_b_v115_20261202_215001.pt",
+    "notes": ""
+  },
+  {
+    "version": 116,
+    "timestamp": "2026-12-02T21:52:22",
+    "stage": "stage_2a_6robots",
+    "fitness": 0.275502667427063,
+    "unseen_deliv_rate": 0.6455026865005493,
+    "unseen_collisions": 25,
+    "path": "/home/andy/snn_project/weights/option_b_v116_20261202_215222.pt",
+    "notes": ""
+  }
+]

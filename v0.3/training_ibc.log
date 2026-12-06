@@ -1,0 +1,68 @@
+Device: cuda
+
+======================================================================
+ITERATIVE BEHAVIORAL CLONING (IBC) FOR SNN MAPPO
+======================================================================
+Target: 0.9334 (20% over greedy 0.7778)
+IBC iterations: 30, Top-K: 0.3
+IBC LR: 0.001, Epochs per iteration: 20
+
+Loading checkpoint v22 as initialization
+
+[Before IBC]
+  Overall: 0.7672
+    unseen_small_static: 7/7 (100.0%)
+    unseen_small_inject: 6/7 (85.7%)
+    unseen_large_5batch: 16/36 (44.4%)
+
+======================================================================
+IBC ITERATION 1/30
+======================================================================
+  Collecting trajectories...
+  Collected 1200 steps, 192 agents in 8.3s
+  Selected 9/32 environments (top 9)
+  Filtered: 1200 steps, 54 agents
+  Training via IBC...
+    IBC Epoch   1/20: MSE=0.5166
+    IBC Epoch   5/20: MSE=0.5142
+    IBC Epoch  10/20: MSE=0.5139
+    IBC Epoch  15/20: MSE=0.5137
+    IBC Epoch  20/20: MSE=0.5136
+  IBC complete: MSE 0.5166 -> 0.5136
+
+  [IBC Iter 1] Overall: 0.1614 (target 0.9334)
+    unseen_small_static: 3/7 (42.9%)
+    unseen_small_inject: 0/7 (0.0%)
+    unseen_large_5batch: 2/36 (5.6%)
+
+======================================================================
+IBC ITERATION 2/30
+======================================================================
+  Collecting trajectories...
+  Collected 1200 steps, 192 agents in 8.9s
+  Selected 9/32 environments (top 9)
+  Filtered: 1200 steps, 54 agents
+  Training via IBC...
+    IBC Epoch   1/20: MSE=0.5309
+    IBC Epoch   5/20: MSE=0.5304
+    IBC Epoch  10/20: MSE=0.5303
+    IBC Epoch  15/20: MSE=0.5303
+    IBC Epoch  20/20: MSE=0.5302
+  IBC complete: MSE 0.5309 -> 0.5302
+
+  [IBC Iter 2] Overall: 0.0185 (target 0.9334)
+    unseen_small_static: 0/7 (0.0%)
+    unseen_small_inject: 0/7 (0.0%)
+    unseen_large_5batch: 2/36 (5.6%)
+
+======================================================================
+IBC ITERATION 3/30
+======================================================================
+  Collecting trajectories...
+  Collected 1200 steps, 192 agents in 8.4s
+  Selected 9/32 environments (top 9)
+  Filtered: 1200 steps, 54 agents
+  Training via IBC...
+    IBC Epoch   1/20: MSE=0.5373
+    IBC Epoch   5/20: MSE=0.5370
+    IBC Epoch  10/20: MSE=0.5370

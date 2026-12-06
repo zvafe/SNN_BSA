@@ -1,0 +1,11 @@
+[Epoch   0] fit=0.010 (mean=-0.104) | deliv= 0.0% | col=  0.0 | R_prog=0.049 R_spd=0.000 P_safe=0.000 | nodes+edges=89 | VRAM=33MB
+[Epoch  20] fit=0.622 (mean=0.170) | deliv=100.0% | col=101.8 | R_prog=0.956 R_spd=1.586 P_safe=0.678 | nodes+edges=50 | VRAM=33MB
+[Epoch  40] fit=0.622 (mean=0.192) | deliv=100.0% | col=101.0 | R_prog=0.956 R_spd=1.585 P_safe=0.678 | nodes+edges=39 | VRAM=33MB
+[Epoch  60] fit=0.622 (mean=0.200) | deliv=100.0% | col=101.0 | R_prog=0.956 R_spd=1.585 P_safe=0.678 | nodes+edges=38 | VRAM=33MB
+[Epoch  80] fit=0.622 (mean=0.201) | deliv=100.0% | col=101.2 | R_prog=0.956 R_spd=1.586 P_safe=0.678 | nodes+edges=38 | VRAM=33MB
+[Epoch 100] fit=0.623 (mean=0.194) | deliv=100.0% | col=100.2 | R_prog=0.956 R_spd=1.587 P_safe=0.676 | nodes+edges=38 | VRAM=33MB
+[Epoch 120] fit=0.623 (mean=0.196) | deliv=100.0% | col=100.2 | R_prog=0.956 R_spd=1.587 P_safe=0.676 | nodes+edges=38 | VRAM=33MB
+[Epoch 140] fit=0.623 (mean=0.176) | deliv=100.0% | col=100.2 | R_prog=0.956 R_spd=1.587 P_safe=0.676 | nodes+edges=38 | VRAM=33MB
+[Epoch 160] fit=0.623 (mean=0.185) | deliv=100.0% | col=100.2 | R_prog=0.956 R_spd=1.587 P_safe=0.676 | nodes+edges=38 | VRAM=33MB
+[Epoch 180] fit=0.623 (mean=0.178) | deliv=100.0% | col= 99.2 | R_prog=0.956 R_spd=1.588 P_safe=0.675 | nodes+edges=38 | VRAM=33MB
+[Epoch 199] fit=0.623 (mean=0.192) | deliv=100.0% | col= 99.2 | R_prog=0.956 R_spd=1.588 P_safe=0.675 | nodes+edges=38 | VRAM=33MB

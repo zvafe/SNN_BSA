@@ -1,0 +1,210 @@
+Device: cuda | GPU: NVIDIA GeForce RTX 5060 Ti
+VRAM: 16.6 GB
+Free: 16.6 GB
+
+=== Running Greedy Baseline on Unseen Validation ===
+  [Greedy] unseen_small_static: 7/7 deliv (100.0%), mk=117.4s, col=0
+  [Greedy] unseen_small_inject: 7/7 deliv (100.0%), mk=114.8s, col=0
+  [Greedy] unseen_large_5batch: 12/36 deliv (33.3%), mk=120.0s, col=0
+
+[Greedy Avg Delivery Rate on Unseen]: 0.7778
+[Target SNN Delivery Rate (20% over greedy)]: 0.9333
+
+======================================================================
+BC → RL FROM SCRATCH PIPELINE
+======================================================================
+
+======================================================================
+STAGE 1: BEHAVIOR CLONING
+======================================================================
+
+=== BC Stage 1: Collecting 16 expert rollouts (2400 steps each) ===
+  Collected 2400 timesteps, 96 robots/env
+  Expert delivery rate: 44.9%, collisions: 76.00
+
+=== BC Stage 2: Training for 100 epochs (chunk_len=24, lr=0.003) ===
+  Epoch   1/100: MSE=0.2942, reg=0.0000
+  Epoch  10/100: MSE=0.3195, reg=0.0000
+  Epoch  20/100: MSE=0.3604, reg=0.0000
+  Epoch  30/100: MSE=0.3541, reg=0.0000
+  Epoch  40/100: MSE=0.3518, reg=0.0000
+  Epoch  50/100: MSE=0.3486, reg=0.0000
+  Epoch  60/100: MSE=0.3474, reg=0.0000
+  Epoch  70/100: MSE=0.3470, reg=0.0000
+  Epoch  80/100: MSE=0.3467, reg=0.0000
+  Epoch  90/100: MSE=0.3435, reg=0.0000
+  Epoch 100/100: MSE=0.3432, reg=0.0000
+  BC training complete: 0.2942 -> 0.3432
+  BC Normalized MSE: 0.2942 -> 0.3432
+  RL log_std=[0.0, 0.0]
+
+  [BC Policy Evaluation on Unseen]:
+    All done at step 2399/2400
+    Overall delivery rate: 0.4934
+    unseen_small_static: 5/7 (71.4%)
+    unseen_small_inject: 4/7 (57.1%)
+    unseen_large_5batch: 7/36 (19.4%)
+
+  [WARNING] BC policy below gate (deliv_rate=0.4934 < 0.50)
+  Continuing anyway - MAPPO should improve it
+  BC checkpoint saved: v47
+
+======================================================================
+STAGE 2: MAPPO TRAINING FROM BC WEIGHTS
+======================================================================
+
+======================================================================
+Stage: stage_2a_mappo (robots=6, max_updates=80, B=32, T=600)
+======================================================================
+    Rollout all-done at step 599/600
+    Rollout all-done at step 0/600
+  Update 5: reward=-0.008, pi_loss=-0.0148, v_loss=45.7768, ent=2.8436
+    All done at step 2399/2400
+    [VAL] deliv_rate=0.5410, score=0.2310
+      unseen_small_static: 5/7 (71.4%)
+      unseen_small_inject: 5/7 (71.4%)
+      unseen_large_5batch: 7/36 (19.4%)
+    [SAVE] checkpoint v48: deliv=0.5410
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+  Update 10: reward=-0.009, pi_loss=-0.0164, v_loss=5.4473, ent=2.8436
+    All done at step 2399/2400
+    [VAL] deliv_rate=0.3029, score=-0.1971
+      unseen_small_static: 5/7 (71.4%)
+      unseen_small_inject: 0/7 (0.0%)
+      unseen_large_5batch: 7/36 (19.4%)
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+  Update 15: reward=-0.009, pi_loss=-0.0138, v_loss=0.0809, ent=2.8437
+    All done at step 2399/2400
+    [VAL] deliv_rate=0.5410, score=0.0210
+      unseen_small_static: 5/7 (71.4%)
+      unseen_small_inject: 5/7 (71.4%)
+      unseen_large_5batch: 7/36 (19.4%)
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+  Update 20: reward=-0.009, pi_loss=-0.0146, v_loss=0.0098, ent=2.8430
+    All done at step 2399/2400
+    [VAL] deliv_rate=0.3981, score=0.0181
+      unseen_small_static: 6/7 (85.7%)
+      unseen_small_inject: 1/7 (14.3%)
+      unseen_large_5batch: 7/36 (19.4%)
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+  Update 25: reward=-0.009, pi_loss=-0.0188, v_loss=0.0024, ent=2.8418
+    All done at step 2399/2400
+    [VAL] deliv_rate=0.3981, score=0.0481
+      unseen_small_static: 5/7 (71.4%)
+      unseen_small_inject: 2/7 (28.6%)
+      unseen_large_5batch: 7/36 (19.4%)
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+  Update 30: reward=-0.008, pi_loss=-0.0161, v_loss=0.0007, ent=2.8416
+    All done at step 2399/2400
+    [VAL] deliv_rate=0.4365, score=-0.0035
+      unseen_small_static: 5/7 (71.4%)
+      unseen_small_inject: 3/7 (42.9%)
+      unseen_large_5batch: 6/36 (16.7%)
+    [EARLY STOP] No improvement for 15 evaluations, best=0.5410
+
+Stage stage_2a_mappo complete. Best deliv_rate: 0.5410
+
+======================================================================
+Stage: stage_2b_mappo (robots=6, max_updates=80, B=32, T=600)
+======================================================================
+    Rollout all-done at step 599/600
+    Rollout all-done at step 0/600
+  Update 35: reward=-0.008, pi_loss=-0.0170, v_loss=28.1093, ent=2.8558
+    All done at step 2399/2400
+    [VAL] deliv_rate=0.5595, score=0.1495
+      unseen_small_static: 5/7 (71.4%)
+      unseen_small_inject: 5/7 (71.4%)
+      unseen_large_5batch: 9/36 (25.0%)
+    [SAVE] checkpoint v49: deliv=0.5595
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+  Update 40: reward=-0.009, pi_loss=-0.0162, v_loss=4.4251, ent=2.8543
+    All done at step 2399/2400
+    [VAL] deliv_rate=0.5423, score=0.0023
+      unseen_small_static: 6/7 (85.7%)
+      unseen_small_inject: 5/7 (71.4%)
+      unseen_large_5batch: 2/36 (5.6%)
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+  Update 45: reward=-0.008, pi_loss=-0.0161, v_loss=0.1122, ent=2.8540
+    All done at step 2399/2400
+    [VAL] deliv_rate=0.3519, score=-0.2381
+      unseen_small_static: 4/7 (57.1%)
+      unseen_small_inject: 3/7 (42.9%)
+      unseen_large_5batch: 2/36 (5.6%)
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+    Rollout all-done at step 0/600
+  Update 50: reward=-0.009, pi_loss=-0.0145, v_loss=0.0044, ent=2.8544
+    All done at step 2399/2400
+    [VAL] deliv_rate=0.5317, score=-0.3883
+      unseen_small_static: 4/7 (57.1%)
+      unseen_small_inject: 6/7 (85.7%)
+      unseen_large_5batch: 6/36 (16.7%)
+    [EARLY STOP] No improvement for 15 evaluations, best=0.5595
+
+Stage stage_2b_mappo complete. Best deliv_rate: 0.5595
+
+======================================================================
+Stage: stage_2c_mappo (robots=6, max_updates=80, B=32, T=600)
+======================================================================
+    Rollout all-done at step 599/600
+    Rollout all-done at step 0/600
+  Update 55: reward=-0.009, pi_loss=-0.0184, v_loss=12.2366, ent=2.8766
+    All done at step 2399/2400
+    [VAL] deliv_rate=0.6164, score=0.2221
+      unseen_small_static: 4/7 (57.1%)
+      unseen_small_inject: 7/7 (100.0%)
+      unseen_large_5batch: 10/36 (27.8%)
+    [SAVE] checkpoint v50: deliv=0.6164
+    [GATE PASSED] deliv_rate=0.6164 >= 0.60
+
+Stage stage_2c_mappo complete. Best deliv_rate: 0.6164
+
+======================================================================
+FINAL EVALUATION
+======================================================================
+Best checkpoint: v22: weights/option_b_v22_20261128_212443.pt
+    All done at step 2399/2400
+
+[SNN Unseen] Overall: 0.7579 delivery rate
+  unseen_small_static: 6/7 (85.7%)
+  unseen_small_inject: 7/7 (100.0%)
+  unseen_large_5batch: 15/36 (41.7%)
+
+=== SNN vs Greedy Comparison ===
+Greedy avg delivery rate: 0.7778
+SNN delivery rate: 0.7579
+Improvement: -2.6%
+Target (20% over greedy): 0.9333
+MEETS 20% TARGET: False
+
+Saved training history to training_history.json

@@ -1,0 +1,487 @@
+\documentclass[10pt,conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{xcolor}
+\usepackage{siunitx}
+\usepackage{hyperref}
+\usepackage{cite}
+
+\newcommand{\Ubar}{\bar{U}}
+\newcommand{\R}{\mathbb{R}}
+
+\begin{document}
+
+\title{Training Continuous-Time Spiking Heterogeneous Graph Networks\\
+for Coupled Two-Wave Multi-Robot Task Allocation}
+
+\author{\IEEEauthorblockN{Anonymous Authors}
+\IEEEauthorblockA{Affiliation withheld for review}}
+
+\maketitle
+
+\begin{abstract}
+We study how to train a spiking neural network (SNN) to act as the centralized
+task-allocation layer of a small autonomous mobile-robot (AMR) fleet that feeds a
+two-stage industrial process line. Each production batch releases a first wave of
+material that must reach an intake before a deadline, and a coupled second wave whose
+release is triggered by completion of the first wave plus a stochastic process delay.
+We propose the \emph{Continuous-Time Spiking Graph Neural Network} (CT-SGNN): a
+two-layer, edge-conditioned heterogeneous message-passing network whose node states are
+leaky integrate-and-fire (LIF) membranes. Membranes on persistent entities (robots,
+intakes) carry information across irregular, event-driven decision epochs through an
+analytical decay $e^{-\Delta t_k/\tau}$, whereas membranes on ephemeral entities (tasks,
+roadmap nodes) are reset at every decision. Assignments are produced by an
+autoregressive masked pointer decoder shared verbatim between training and deployment.
+Training proceeds in two stages: (i) truncated-BPTT behavior cloning (BC) from a
+Hungarian-assignment teacher with a firing-rate homeostasis regularizer, and (ii)
+semi-Markov PPO fine-tuning with time-aware discounting, a decoupled non-spiking critic,
+KL early stopping, and validation-gated checkpointing. On 30 held-out shifts in a
+\SI{10.4}{m}$\times$\SI{5.0}{m} six-robot layout, the CT-SGNN reduces total intake
+starvation by 10.1\% relative to a greedy nearest-robot dispatcher
+($p=3.5\times10^{-5}$, Wilcoxon), reduces second-stage starvation by 17.1\%, and reduces
+robot contact events by 70\%, while matching an equal-capacity dense GNN (144{,}130
+parameters each). It does not surpass its teacher, and PPO fine-tuning yields only
+marginal gains over BC. At a measured mean firing rate of 0.155 with four substeps, a
+first-order operation-count model gives an optimistic upper bound of $\approx$88\%
+energy reduction versus a dense forward pass; the exported ONNX graph with explicit
+membrane I/O dispatches in \SI{0.82}{ms} on a single CPU thread. We report these results,
+including their limitations, to provide a reproducible reference recipe for training
+stateful SNN policies on combinatorial, event-driven control problems.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Spiking neural networks, graph neural networks, multi-robot task allocation,
+behavior cloning, proximal policy optimization, semi-Markov decision processes,
+neuromorphic computing.
+\end{IEEEkeywords}
+
+%==========================================================================
+\section{Introduction}
+%==========================================================================
+Intralogistics fleets that supply process lines must decide, at irregular instants,
+which idle robot should fetch which pending item. The quality of these decisions is
+dominated by \emph{coupling}: in the line studied here, the second wave of every batch
+is released only after the first wave has been delivered and a noisy process delay
+$T_{\text{pipe}}$ has elapsed, and both waves must arrive inside time windows to avoid
+\emph{starving} the line. Myopic dispatch rules ignore this coupling, while exact
+optimization at every event is expensive and brittle under stochastic release times.
+
+Spiking neural networks are attractive for this embedded, always-on, event-driven
+decision layer: they are natively stateful, they compute only when spikes occur, and
+they map onto low-power neuromorphic hardware~\cite{davies2018loihi,roy2019towards}.
+However, SNN policies are notoriously difficult to train with reinforcement learning
+(RL). In a preceding iteration of this project, an SNN that output low-level velocity
+commands directly suffered from spinning local optima and \emph{membrane collapse}:
+recurrent LIF states drifted into degenerate attractors whenever PPO updates shifted the
+input distribution, dropping task success from 0.75 to below 0.10.
+
+This paper documents the training recipe that resolved those failures by changing
+\emph{what} the SNN controls and \emph{how} it is optimized. Our contributions are:
+\begin{enumerate}
+  \item \textbf{CT-SGNN architecture.} An edge-conditioned heterogeneous spiking GNN
+        with \emph{selective persistence}: only fixed-identity nodes keep membranes
+        across decisions, decayed analytically over the variable inter-event interval.
+  \item \textbf{A stable two-stage training recipe.} Truncated-BPTT behavior cloning
+        with a homeostatic firing-rate loss, followed by semi-MDP PPO with a decoupled
+        non-spiking critic, time-aware GAE, KL early stopping, and validation gating.
+  \item \textbf{Train/test decoder consistency.} A single autoregressive masked pointer
+        decoder used identically in BC, PPO, and evaluation.
+  \item \textbf{An honest empirical study} against a greedy dispatcher, the teacher,
+        and an equal-capacity dense GNN ablation over 30 held-out shifts, including
+        statistical tests, energy estimates with explicit caveats, and ONNX deployment.
+\end{enumerate}
+
+%==========================================================================
+\section{Related Work}
+%==========================================================================
+\textbf{Training SNNs.} Surrogate-gradient methods make the spiking non-linearity
+differentiable and enable BPTT~\cite{neftci2019surrogate,zenke2021remarkable}; we use the
+arctangent surrogate as implemented in snnTorch~\cite{eshraghian2023training}.
+Regularizing firing rates to a target band is a common way to prevent silent or
+saturated layers~\cite{zenke2021remarkable}.
+
+\textbf{Spiking RL.} SNN actors have been trained with policy gradients and hybrid
+spiking-actor/dense-critic schemes~\cite{tang2021deep,bellec2020solution}. Decoupling a
+non-spiking critic from a spiking actor reduces variance in value estimation; we adopt
+this design and extend it to semi-Markov time.
+
+\textbf{Spiking GNNs.} Spiking graph convolutions have been proposed for node
+classification and dynamic graphs~\cite{zhu2022spiking,xu2021exploiting}. To our
+knowledge these have not been applied to event-driven combinatorial control with
+persistent, continuous-time membranes on a subset of node types.
+
+\textbf{Learned task allocation.} Attention- and pointer-based neural solvers learn
+routing and assignment heuristics~\cite{vinyals2015pointer,kool2019attention}, and GNNs
+have been used for multi-robot coordination~\cite{li2020graph}. Classical allocation
+uses the Hungarian algorithm~\cite{kuhn1955hungarian}, which we use as the teacher.
+Semi-MDP formulations with time-dependent discounting are standard for options and
+variable-duration actions~\cite{sutton1999between}.
+
+%==========================================================================
+\section{Problem Formulation}
+%==========================================================================
+\subsection{Environment}
+The facility is a \SI{10.4}{m}$\times$\SI{5.0}{m} layout with $N_r{=}6$ holonomic disc
+robots (radius \SI{0.20}{m}), 8 storage bays, 6 charging docks, two process intakes
+(\texttt{cp1\_start}, \texttt{cp2\_in}), and a shared Delivery Corridor (DC) of
+capacity~2. A deterministic low-level controller executes waypoint plans on a directed
+roadmap with mutually exclusive spur locks for bays, intakes, and docks, and manages
+battery state of charge (SoC) and charging autonomously. The learned policy therefore
+never emits motor commands; it only assigns tasks.
+
+\subsection{Shift generation}
+A shift consists of $B{=}5$ batches. Batch $b$ has a first wave of 2--3 leaf boxes
+delivered to \texttt{cp1\_start} with deadline
+$d^{(1)}_b = 28\,b\,u_1$, $u_1\!\sim\!\mathcal{U}(0.85,1.15)$ seconds. Upon completion
+of wave~1, wave~2 (one ET box, one CRES box, plus an extra additive with probability
+0.35) is released after $T_{\text{pipe}} = 10\,u_2$\,s and must arrive at
+\texttt{cp2\_in} within a window of $22\,u_3$\,s, $u_2,u_3\!\sim\!\mathcal{U}(0.8,1.2)$.
+The horizon is capped at \SI{450}{s}.
+
+\subsection{Semi-MDP}
+Decisions are taken at event epochs $t_k$ (task completion, wave release, robot
+becoming idle, or a \SI{60}{s} timeout), producing variable intervals
+$\Delta t_k = t_{k+1}-t_k$. At each epoch, the action is a partial one-to-one matching
+between idle robots and available tasks. The per-epoch reward is
+\begin{equation}
+r_k = 20\,n^{\text{batch}}_k + 2\,n^{\text{box}}_k - 2\,S^{(2)}_k - 0.5\,S^{(1)}_k
+      - 0.05\,D_k - 0.2\,W^{\text{DC}}_k,
+\label{eq:reward}
+\end{equation}
+where $n^{\text{batch}}_k, n^{\text{box}}_k$ count completions, $S^{(1)}_k,S^{(2)}_k$
+are the seconds of intake starvation (time past an open wave's deadline) accrued in
+$[t_k,t_{k+1})$, $D_k$ is deadhead distance (m), and $W^{\text{DC}}_k$ counts DC
+waits. Following our design invariants, \emph{no spike-count penalty appears in the
+reward}; sparsity is enforced only through an auxiliary loss (\S\ref{sec:homeo}).
+
+%==========================================================================
+\section{CT-SGNN Architecture}
+%==========================================================================
+\subsection{Heterogeneous state graph}
+At each epoch we build a heterogeneous graph with four node types:
+robots ($\R^8$: normalized position, velocity, carrying, assigned, SoC, charging),
+tasks ($\R^7$: bay and intake coordinates, wave-2 flag, normalized deadline slack,
+validity; at most 12), intakes ($\R^3$: position, queue length), and roadmap nodes
+($\R^3$: position, local robot density). Eight relation types connect them
+(robot$\leftrightarrow$robot, robot$\leftrightarrow$task, robot$\leftrightarrow$roadmap,
+roadmap$\leftrightarrow$roadmap, task$\leftrightarrow$intake). Each robot--task edge carries
+a 5-D feature
+\begin{equation}
+\mathbf{e}_{ij} = \big[\tfrac{\ell(r_i,b_j)}{D},\ \tfrac{\ell(b_j,c_j)}{D},\ \rho_{\text{DC}},\
+\sigma_j,\ \text{SoC}_i - \kappa\,(\ell(r_i,b_j)+\ell(b_j,c_j))\big],
+\end{equation}
+with roadmap path length $\ell$, layout diagonal $D$, DC load ratio $\rho_{\text{DC}}$,
+clipped slack $\sigma_j\in[-1,1]$, and per-metre discharge $\kappa$; the bay $b_j$ is
+the one minimizing total path length.
+
+\subsection{Spiking message passing}
+Node features are encoded as $\mathbf{x}^{\text{enc}}_v = \mathrm{SiLU}(W_{\tau(v)}\mathbf{x}_v)$,
+$H{=}64$. Each layer $l\in\{1,2\}$ is a \texttt{HeteroConv} with GINE
+convolutions~\cite{hu2020strategies} on edge-featured robot--task relations and
+GraphSAGE~\cite{hamilton2017inductive} elsewhere, mean-aggregated across relations. For
+$s=1,\dots,T_{\text{sub}}$ ($T_{\text{sub}}{=}4$), with per-type LIF neurons
+(snnTorch \texttt{Leaky}, $\beta{=}0.85$, threshold~1, subtractive reset, atan
+surrogate with $\alpha{=}2$):
+\begin{align}
+\mathbf{h}^{(1)}_s &= \mathrm{Conv}_1(\mathbf{z}_{s-1}),\quad
+\mathbf{z}_0=\mathbf{x}^{\text{enc}},\\
+U^{(1)}_s &= \beta U^{(1)}_{s-1} + \mathbf{x}^{\text{enc}} + \mathbf{h}^{(1)}_s
+            - \vartheta\,S^{(1)}_{s-1},\quad S^{(1)}_s = \Theta(U^{(1)}_s-\vartheta),\\
+\mathbf{h}^{(2)}_s &= \mathrm{Conv}_2(S^{(1)}_s),\\
+U^{(2)}_s &= \beta U^{(2)}_{s-1} + \mathbf{x}^{\text{enc}} + \mathbf{h}^{(2)}_s
+            - \vartheta\,S^{(2)}_{s-1},\quad S^{(2)}_s = \Theta(U^{(2)}_s-\vartheta),
+\end{align}
+and $\mathbf{z}_s = S^{(2)}_s$. Re-injecting $\mathbf{x}^{\text{enc}}$ at every substep
+prevents deep substeps from being starved of input current. The read-out is the
+second-layer firing rate $\mathbf{q}_v = \frac{1}{T_{\text{sub}}}\sum_s S^{(2)}_{v,s}$.
+
+\subsection{Selective continuous-time persistence}
+Robots and intakes have fixed identities across an episode, so their membranes
+$U^{(1)},U^{(2)}$ are carried between epochs and decayed over the elapsed physical time:
+\begin{equation}
+U(t_k^-) = e^{-\Delta t_{k-1}/\tau_m}\, U(t_{k-1}^+),\qquad \tau_m = \SI{5}{s}.
+\label{eq:ctdecay}
+\end{equation}
+Task and roadmap nodes change identity or are re-indexed between epochs, so their
+membranes are zero-initialized at every forward pass. Persistent membranes are reset
+only on environment reset. Eq.~\eqref{eq:ctdecay} makes the memory time-consistent
+under event-driven stepping, where $\Delta t_k$ ranges from \SI{0.1}{s} to \SI{60}{s}.
+
+\subsection{Pointer head and unified decoder}
+Pair logits are $\lambda_{ij} = \mathrm{MLP}([\mathbf{q}_{r_i};\mathbf{q}_{t_j};\mathbf{e}_{ij}])$,
+augmented with a learned NO-OP logit. Decoding (Alg.~\ref{alg:decode}) orders idle robots
+by their maximum assignment probability and sequentially samples (or arg-maxes) a task,
+masking unavailable or already-claimed tasks and forbidding NO-OP while any task
+remains. The joint log-probability is the sum of per-robot terms. The \emph{same}
+function is used for BC targets, PPO rollouts and ratio re-evaluation, and deployment,
+eliminating train--test decoder mismatch.
+
+\begin{algorithm}[t]
+\caption{Autoregressive masked pointer decoding}\label{alg:decode}
+\begin{algorithmic}[1]
+\Require logits $\Lambda\in\R^{N_r\times(N_t+1)}$, idle mask $m^r$, availability $m^t$
+\State taken $\gets \neg m^t$; order $\gets$ argsort$_i\max_j \mathrm{softmax}(\Lambda_{i,:N_t})$ desc.
+\For{$i$ in order with $m^r_i$}
+  \State $\ell \gets \Lambda_i$; $\ell_j \gets -10^9$ for taken $j$
+  \If{any task untaken} $\ell_{\text{NOOP}}\gets -10^9$ \EndIf
+  \State $a \sim \mathrm{Cat}(\ell)$ (or $\arg\max$); $\log\pi \mathrel{+}= \log p(a)$
+  \If{$a<N_t$} assign $(i,a)$; taken$_a\gets$ true \EndIf
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Homeostatic regularization}\label{sec:homeo}
+Let $\bar{S}$ be the mean firing rate across all node types and substeps. We add
+\begin{equation}
+\mathcal{L}_{\text{homeo}} = (\bar{S} - S^\ast)^2,\qquad S^\ast = 0.15,
+\end{equation}
+weighted by $\lambda_h{=}2.0$, to both the BC and PPO actor losses. This keeps the
+network away from silent ($\bar S\!\to\!0$) and saturated ($\bar S\!\to\!1$) regimes,
+which we found to be the proximate cause of membrane collapse in earlier iterations.
+
+\subsection{Ablation and critic}
+\textbf{Dense-GNN} uses an identical encoder, graph schema, convolutions, pointer head
+and decoder, but replaces LIF dynamics with a single SiLU pass and has no state
+(144{,}130 parameters, identical to CT-SGNN). The PPO \textbf{critic} is a separate,
+non-spiking HeteroGNN (147{,}905 parameters) that mean-pools robot, task, and intake
+embeddings into a scalar value.
+
+%==========================================================================
+\section{Training Procedure}
+%==========================================================================
+\subsection{Stage 1: Behavior cloning}
+\textbf{Teacher.} At every epoch with idle robots, the teacher solves a rectangular
+linear assignment~\cite{kuhn1955hungarian} with cost
+$c_{ij} = \text{travel time}(r_i\!\to\!b_j\!\to\!c_j) + w_{\text{DC}}\rho_{\text{DC}}
+- w_{\text{urg}}\,u_j$, $w_{\text{DC}}{=}3$, $w_{\text{urg}}{=}15$, where urgency
+$u_j\in[0,2.6]$ grows as wave-2 slack shrinks.
+
+\textbf{Data.} We roll out the teacher on 200 shifts (seeds 1000--1199), recording the
+graph, masks, $\Delta t_k$, and teacher matches at each epoch where an assignment is
+made, yielding 3{,}799 decision steps (\SI{168}{s} of collection).
+
+\textbf{Objective.} For each teacher pair $(i,j^\ast)$ we compute a masked
+cross-entropy over available tasks (the target is always unmasked, NO-OP is masked).
+Episodes are processed sequentially with persistent membranes and \emph{truncated BPTT}
+over chunks of 16 decision steps; membranes are detached (not reset) at chunk
+boundaries:
+\begin{equation}
+\mathcal{L}_{\text{BC}} = \frac{1}{|C|}\sum_{k\in C}\Big[\frac{1}{|\mathcal{M}_k|}
+\sum_{(i,j^\ast)\in\mathcal{M}_k} -\log \pi_\theta(j^\ast\mid i,\mathcal{G}_k)
++ \lambda_h \mathcal{L}_{\text{homeo},k}\Big].
+\end{equation}
+We use AdamW (lr $5{\times}10^{-4}$, weight decay $10^{-4}$), gradient clipping at 1.0,
+and 6 epochs with episode-order shuffling. After each epoch, the policy is evaluated
+deterministically on 5 validation seeds; a checkpoint is kept only if it achieves 100\%
+delivery and improves validation makespan. A gate requires the BC model to deliver all
+items and beat the greedy dispatcher on makespan or starvation before Stage~2.
+
+\subsection{Stage 2: Semi-MDP PPO}
+We fine-tune the BC actor with PPO~\cite{schulman2017proximal} adapted to variable-duration decisions.
+\textbf{Rollouts.} Each of 8 updates collects 6 stochastic shifts (seeds $5000{+}20u{+}e$),
+skipping epochs without an idle robot and an available task.
+
+\textbf{Time-aware GAE.} With $\gamma_k = e^{-\eta\,\Delta t_k}$, $\eta{=}0.015\,\mathrm{s}^{-1}$
+and $\lambda{=}0.95$:
+\begin{align}
+\delta_k &= r_k + \gamma_k (1-d_k) V_\phi(\mathcal{G}_{k+1}) - V_\phi(\mathcal{G}_k),\\
+\hat{A}_k &= \delta_k + \gamma_k \lambda (1-d_k)\hat{A}_{k+1}.
+\end{align}
+
+\textbf{Updates.} Advantages are normalized per update. For each of up to 3 epochs we
+replay each episode in order from a reset membrane, re-evaluating the joint log-probability
+of the stored matching with the same sequential masking, and minimize
+\begin{equation}
+\mathcal{L}_{\text{actor}} = -\min\!\big(\rho_k\hat{A}_k,\ \mathrm{clip}(\rho_k,1{\pm}0.2)\hat{A}_k\big)
++ \lambda_h \mathcal{L}_{\text{homeo},k},
+\end{equation}
+with per-step optimizer updates, membrane detachment after each step, AdamW
+(actor lr $1.5{\times}10^{-4}$, critic lr $3{\times}10^{-4}$), and gradient clipping at
+0.5. The critic regresses the GAE returns with MSE. Epochs stop early when the mean
+absolute log-ratio exceeds a KL target of 0.02.
+
+\textbf{Validation gating.} After each update the deterministic policy is evaluated on
+the validation seeds; the checkpoint is replaced only if delivery is 100\% and total
+starvation does not increase. This guarantees the final model is never worse on the
+validation set than the BC initialization, directly guarding against the RL-induced
+collapse observed previously.
+
+\subsection{Implementation}
+PyTorch 2.14, PyTorch Geometric, snnTorch, on one NVIDIA RTX 5060 Ti; global seed 42.
+The full pipeline, including both models, runs in a single notebook.
+
+%==========================================================================
+\section{Experiments}
+%==========================================================================
+\subsection{Protocol}
+All policies are evaluated deterministically on 30 shifts (seeds 9001--9030) unseen during
+BC and PPO data collection. We report mean $\pm$ 95\% CI ($1.96\,s/\sqrt{n}$) of: delivery
+rate; total and wave-2 (CP2) starvation; mean batch makespan; shift makespan; DC wait;
+and contact events (count of simulation steps in which a robot pair overlaps; one
+physical contact may span several steps). Baselines: \textbf{Greedy} (each idle robot
+takes the nearest pending item by Euclidean distance), \textbf{Teacher} (Hungarian), and
+\textbf{Dense-GNN}.
+
+\subsection{Training dynamics}
+During BC, the CT-SGNN loss decreased from 0.524 (epoch 2) to 0.510 (epoch 6), while its
+firing rate settled from 0.164 to 0.159, close to the 0.15 target. Validation delivery
+reached 100\% only at epoch 6 (90\% and 96\% at epochs 2 and 4). The Dense-GNN reached a
+lower BC loss (0.490) but its validation delivery regressed from 99\% to 90\%, so its saved
+checkpoint was selected by the delivery gate. The BC gate passed: CT-SGNN delivered all
+items on validation with lower starvation than Greedy (694.5\,s vs.\ 820.6\,s) but a
+longer makespan (373.2\,s vs.\ 343.2\,s).
+
+PPO changed validation starvation only slightly (CT-SGNN $694.5\!\to\!686.0$\,s; Dense-GNN
+init 681.1\,s, best-retained not exceeding init). Intermediate PPO iterates temporarily lost
+delivery (96\% at update 3), which validation gating prevented from being checkpointed.
+
+\subsection{Main results}
+\begin{table*}[t]
+\centering
+\caption{Results on 30 held-out shifts (mean $\pm$ 95\% CI). Lower is better except delivery.}
+\label{tab:main}
+\begin{tabular}{lccccccc}
+\toprule
+Policy & Deliv.\ (\%) & Total starv.\ (s) & CP2 starv.\ (s) & Batch MS (s) & Shift MS (s) & DC wait (s) & Contacts \\
+\midrule
+Greedy     & 97.8 & 771.91$\pm$67.71 & 482.44$\pm$58.23 & 253.05$\pm$11.09 & 332.00$\pm$19.08 & 0.09$\pm$0.08 & 221.8 \\
+Teacher (Hungarian) & \textbf{98.1} & \textbf{632.69$\pm$28.06} & \textbf{361.10$\pm$21.51} & \textbf{234.89$\pm$6.14} & \textbf{328.81$\pm$15.70} & \textbf{0.05$\pm$0.05} & \textbf{6.2} \\
+Dense-GNN  & 95.9 & 685.25$\pm$33.47 & 402.42$\pm$23.47 & 244.17$\pm$9.57 & 335.20$\pm$20.99 & 0.08$\pm$0.08 & 28.2 \\
+CT-SGNN (ours) & 96.0 & 693.77$\pm$60.88 & 399.72$\pm$55.94 & 245.83$\pm$13.97 & 340.07$\pm$20.86 & 0.15$\pm$0.11 & 65.6 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:main} summarizes the results. Relative to Greedy, CT-SGNN reduces total
+starvation by 10.1\% (Wilcoxon signed-rank $p=3.45\times10^{-5}$), CP2 starvation by
+17.1\%, batch makespan by 2.9\%, and contact events by 70.4\%. Shift makespan is not
+significantly different ($p=0.48$). CT-SGNN and Dense-GNN are statistically
+indistinguishable on all scheduling metrics (overlapping CIs), showing that the spiking
+dynamics neither help nor hurt allocation quality at equal capacity. Both learned
+policies remain behind the teacher (CT-SGNN: +9.7\% total starvation) and deliver
+slightly fewer items within the horizon (96.0\% vs.\ 97.8--98.1\%). CT-SGNN also shows
+larger variance across seeds than the teacher (CI $\pm$60.9 vs.\ $\pm$28.1\,s).
+
+\subsection{Neuromorphic efficiency}
+The measured mean firing rate over the 30 test shifts is $\bar S=0.1546$. Following the
+standard first-order model~\cite{horowitz2014energy} (\SI{0.9}{pJ} per accumulate,
+\SI{4.6}{pJ} per multiply--accumulate in 45\,nm), the synaptic-operation ratio of a
+spike-driven layer to a dense single-pass layer is
+$\bar S\,T_{\text{sub}} = 0.618$, giving an energy ratio of
+$0.618\times0.9/4.6 = 0.121$, i.e.\ up to 87.9\% savings.
+
+\emph{This figure is an optimistic upper bound, not a measurement.} It assumes all
+synaptic operations are spike-driven accumulates. In the current architecture, the
+encoders, the re-injected analog current $\mathbf{x}^{\text{enc}}$, the first-substep input
+to $\mathrm{Conv}_1$, the inner MLPs of the GINE operators, and the pointer MLP all
+operate on real-valued tensors and would require MACs on neuromorphic hardware; neuron
+state updates and memory traffic are also omitted. A hardware-in-the-loop measurement
+(e.g., Loihi~2) is required to substantiate an energy advantage.
+
+\subsection{Deployment}
+We export the CT-SGNN to ONNX (opset 17) with the four persistent membrane tensors as
+explicit inputs and outputs, so the runtime owns the recurrent state and applies
+Eq.~\eqref{eq:ctdecay} through the scalar $\Delta t_k$ input. ONNX Runtime matches PyTorch
+to a maximum absolute difference of $3.8\times10^{-6}$ and runs in \SI{0.82}{ms} per
+decision on a single CPU thread, well within the event rate of the fleet. Note that the
+exported graph fixes the edge topology of the example episode (6 robots, a given task
+count); variable task sets require re-export or dynamic-axis support.
+
+%==========================================================================
+\section{Discussion}
+%==========================================================================
+\textbf{What made training stable.} Compared with the earlier end-to-end SNN controller,
+three choices removed membrane collapse: (i) restricting the SNN to discrete,
+high-level assignment while a deterministic controller handles motion; (ii) constraining
+activity through a differentiable homeostasis loss rather than a reward penalty, so the
+RL signal is not confounded with sparsity; and (iii) validation-gated checkpointing,
+which converts PPO from a risk into a monotone (on validation) refinement. Selective
+persistence also avoids a subtle failure: carrying membranes on task nodes whose indices
+are reassigned between epochs would inject stale, mis-attributed state.
+
+\textbf{Why PPO gave little.} With 48 shifts of fine-tuning, a single-sample, per-step
+update schedule, and a reward dominated by sparse batch completions, the advantage
+signal is weak relative to the BC prior. The teacher's gap to Greedy is itself modest,
+and the learned policies have not closed the imitation gap, suggesting that more
+demonstrations, DAgger-style relabeling~\cite{ross2011reduction}, or longer RL with
+larger batches are more promising than reward tuning.
+
+\textbf{Contact events.} Contacts depend on how assignments interact with the shared
+deterministic controller. The teacher's distance- and congestion-aware cost leads to
+far fewer contacts (6.2) than the learned policies (28--66), indicating that DC load
+and spatial conflict are under-represented in what the networks learned; adding an
+explicit contact term to Eq.~\eqref{eq:reward} or a pairwise robot-conflict edge feature
+is a natural next step.
+
+%==========================================================================
+\section{Limitations and Threats to Validity}
+%==========================================================================
+\begin{itemize}
+\item \textbf{Validation/test overlap.} The validation seeds used for BC/PPO checkpoint
+      selection (9001--9005) are a subset of the 30 test seeds (9001--9030). Model
+      selection therefore saw 5 of the 30 test shifts. Results on the disjoint subset
+      9006--9030, or with validation moved to a separate range, should be reported
+      before publication.
+\item \textbf{Single training seed.} Each model was trained once (global seed 42);
+      variance across training runs is not characterized. At least 3--5 seeds are
+      needed to support claims of parity between CT-SGNN and Dense-GNN.
+\item \textbf{Single layout and fleet size.} Generalization to other maps, fleet sizes,
+      or task loads is untested; the graph design permits this in principle.
+\item \textbf{Simulation only.} The holonomic dot simulator omits dynamics, sensing
+      noise, and communication delays; transfer to a ROS~2 fleet is future work.
+\item \textbf{Energy.} Savings are estimated analytically, not measured (see above).
+\item \textbf{Contact metric.} Contacts are counted per overlapping simulation step,
+      not per distinct physical event.
+\end{itemize}
+
+%==========================================================================
+\section{Conclusion}
+%==========================================================================
+We presented a recipe for training a continuous-time spiking heterogeneous GNN as a
+centralized task allocator for coupled two-wave intralogistics. Behavior cloning with
+truncated BPTT and homeostatic regularization, followed by validation-gated semi-MDP
+PPO with a dense critic, trains the SNN stably and yields a policy that significantly
+reduces line starvation and contacts relative to greedy dispatch, matches an
+equal-capacity dense GNN, and deploys at sub-millisecond latency with explicit
+recurrent state. Closing the gap to the teacher, multi-seed and multi-layout studies,
+and hardware energy measurements are the key steps toward a complete neuromorphic
+fleet-orchestration system.
+
+\section*{Reproducibility}
+Code, weights (\texttt{sgnn\_jti\_bc.pt}, \texttt{sgnn\_jti\_best.pt},
+\texttt{dense\_jti\_best.pt}, \texttt{sgnn\_jti\_best.onnx}) and the end-to-end notebook
+(\texttt{train\_jti\_sgnn.ipynb}) reproduce every number in this paper.
+Table~\ref{tab:hparams} lists all hyperparameters.
+
+\begin{table}[t]
+\centering
+\caption{Hyperparameters.}
+\label{tab:hparams}
+\small
+\begin{tabular}{ll}
+\toprule
+Hidden dim / layers / substeps & 64 / 2 / 4 \\
+LIF $\beta$, threshold, reset & 0.85, 1.0, subtract \\
+Surrogate & atan, $\alpha=2$ \\
+Inter-epoch $\tau_m$ & 5\,s \\
+Target rate $S^\ast$, $\lambda_h$ & 0.15, 2.0 \\
+Max tasks in graph & 12 \\
+BC: episodes / epochs / chunk & 200 / 6 / 16 \\
+BC: optimizer, lr, wd, clip & AdamW, $5{\times}10^{-4}$, $10^{-4}$, 1.0 \\
+PPO: updates / eps per update / epochs & 8 / 6 / 3 \\
+PPO: clip $\epsilon$, KL target & 0.2, 0.02 \\
+PPO: $\eta$ (discount rate), $\lambda_{\text{GAE}}$ & 0.015\,s$^{-1}$, 0.95 \\
+PPO: actor / critic lr, clip & $1.5{\times}10^{-4}$ / $3{\times}10^{-4}$, 0.5 \\
+Parameters (actor / critic) & 144{,}130 / 147{,}905 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

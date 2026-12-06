@@ -1,0 +1,52 @@
+Device: cuda
+
+======================================================================
+CURRICULUM TRAINING: 4 → 5 → 6 ROBOT SNN MAPPO
+======================================================================
+Target: 0.9334 (20% over greedy 0.7778)
+Curriculum: 3 stages
+  stage_4robots: 4 robots, 100 updates
+  stage_5robots: 5 robots, 50 updates
+  stage_6robots: 6 robots, 100 updates
+
+Loading checkpoint v22 as initialization
+
+======================================================================
+STAGE: stage_4robots (robots=4, max_updates=100)
+======================================================================
+
+  [Update 20/100] Stage stage_4robots (4 robots) | rew=-186.20 | Unseen: 0.7407 (target 0.9334, gap 0.1926)
+    unseen_small_static: 7/7 (100.0%)
+    unseen_small_inject: 7/7 (100.0%)
+    unseen_large_5batch: 8/36 (22.2%)
+
+  [Update 40/100] Stage stage_4robots (4 robots) | rew=-152.23 | Unseen: 0.0000 (target 0.9334, gap 0.9334)
+    unseen_small_static: 0/7 (0.0%)
+    unseen_small_inject: 0/7 (0.0%)
+    unseen_large_5batch: 0/36 (0.0%)
+
+  [Update 60/100] Stage stage_4robots (4 robots) | rew=-158.65 | Unseen: 0.0000 (target 0.9334, gap 0.9334)
+    unseen_small_static: 0/7 (0.0%)
+    unseen_small_inject: 0/7 (0.0%)
+    unseen_large_5batch: 0/36 (0.0%)
+
+  [Update 80/100] Stage stage_4robots (4 robots) | rew=-160.66 | Unseen: 0.0000 (target 0.9334, gap 0.9334)
+    unseen_small_static: 0/7 (0.0%)
+    unseen_small_inject: 0/7 (0.0%)
+    unseen_large_5batch: 0/36 (0.0%)
+
+  [Update 100/100] Stage stage_4robots (4 robots) | rew=-157.38 | Unseen: 0.0000 (target 0.9334, gap 0.9334)
+    unseen_small_static: 0/7 (0.0%)
+    unseen_small_inject: 0/7 (0.0%)
+    unseen_large_5batch: 0/36 (0.0%)
+
+Stage stage_4robots complete. Best deliv_rate: 0.0000
+
+======================================================================
+STAGE: stage_5robots (robots=5, max_updates=50)
+======================================================================
+
+  [Update 120/50] Stage stage_5robots (5 robots) | rew=-160.05 | Unseen: 0.2751 (target 0.9334, gap 0.6582)
+    unseen_small_static: 4/7 (57.1%)
+    unseen_small_inject: 1/7 (14.3%)
+    unseen_large_5batch: 4/36 (11.1%)

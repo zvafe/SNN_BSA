@@ -1,0 +1,611 @@
+{
+  "nodes": {
+    "dc_west": {
+      "pos": [
+        5.1,
+        0.75
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "dc_east": {
+      "pos": [
+        5.65,
+        0.75
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "dc_w_wb": {
+      "pos": [
+        5.1,
+        1.25
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "dc_e_wb": {
+      "pos": [
+        5.65,
+        1.25
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "p_ne": {
+      "pos": [
+        5.1,
+        3.75
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "p_n_cp2": {
+      "pos": [
+        4.3,
+        3.75
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "p_n_mid": {
+      "pos": [
+        3.3,
+        3.75
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "p_nw": {
+      "pos": [
+        0.6,
+        3.75
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "p_w_cp1": {
+      "pos": [
+        0.6,
+        2.3
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "p_sw": {
+      "pos": [
+        0.6,
+        0.9
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "p_s_mid": {
+      "pos": [
+        3.3,
+        0.9
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "cp1_start": {
+      "pos": [
+        0.8,
+        2.3
+      ],
+      "type": "intake",
+      "material": null,
+      "spur": true
+    },
+    "cp2_in": {
+      "pos": [
+        4.3,
+        3.4
+      ],
+      "type": "intake",
+      "material": null,
+      "spur": true
+    },
+    "kitchen_k": {
+      "pos": [
+        0.9,
+        3.85
+      ],
+      "type": "bay",
+      "material": "kitchen",
+      "spur": true
+    },
+    "wh_s_w": {
+      "pos": [
+        5.65,
+        2.6
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "wh_s_1": {
+      "pos": [
+        6.2,
+        2.6
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "wh_s_2": {
+      "pos": [
+        7.2,
+        2.6
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "wh_s_3": {
+      "pos": [
+        8.2,
+        2.6
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "wh_s_4": {
+      "pos": [
+        9.2,
+        2.6
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "wh_s_e": {
+      "pos": [
+        10.05,
+        2.6
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "bay_va_1": {
+      "pos": [
+        6.2,
+        4.3
+      ],
+      "type": "bay",
+      "material": "virginia",
+      "spur": true
+    },
+    "bay_va_2": {
+      "pos": [
+        7.2,
+        4.3
+      ],
+      "type": "bay",
+      "material": "virginia",
+      "spur": true
+    },
+    "bay_bur_1": {
+      "pos": [
+        8.2,
+        4.3
+      ],
+      "type": "bay",
+      "material": "burley",
+      "spur": true
+    },
+    "bay_ori_1": {
+      "pos": [
+        9.2,
+        4.3
+      ],
+      "type": "bay",
+      "material": "oriental",
+      "spur": true
+    },
+    "bay_et_1": {
+      "pos": [
+        6.2,
+        1.6
+      ],
+      "type": "bay",
+      "material": "et",
+      "spur": true
+    },
+    "bay_et_2": {
+      "pos": [
+        7.2,
+        1.6
+      ],
+      "type": "bay",
+      "material": "et",
+      "spur": true
+    },
+    "bay_cres_1": {
+      "pos": [
+        8.2,
+        1.6
+      ],
+      "type": "bay",
+      "material": "cres",
+      "spur": true
+    },
+    "bay_cres_2": {
+      "pos": [
+        9.2,
+        1.6
+      ],
+      "type": "bay",
+      "material": "cres",
+      "spur": true
+    },
+    "wh_dock_0": {
+      "pos": [
+        6.2,
+        0.8
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "wh_dock_1": {
+      "pos": [
+        6.8,
+        0.8
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "wh_dock_2": {
+      "pos": [
+        7.4,
+        0.8
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "wh_dock_3": {
+      "pos": [
+        8.0,
+        0.8
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "wh_dock_4": {
+      "pos": [
+        8.6,
+        0.8
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "wh_dock_5": {
+      "pos": [
+        9.2,
+        0.8
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "wh_se": {
+      "pos": [
+        10.05,
+        0.8
+      ],
+      "type": "waypoint",
+      "material": null,
+      "spur": false
+    },
+    "dock_0": {
+      "pos": [
+        6.2,
+        0.5
+      ],
+      "type": "dock",
+      "material": null,
+      "spur": true
+    },
+    "dock_1": {
+      "pos": [
+        6.8,
+        0.5
+      ],
+      "type": "dock",
+      "material": null,
+      "spur": true
+    },
+    "dock_2": {
+      "pos": [
+        7.4,
+        0.5
+      ],
+      "type": "dock",
+      "material": null,
+      "spur": true
+    },
+    "dock_3": {
+      "pos": [
+        8.0,
+        0.5
+      ],
+      "type": "dock",
+      "material": null,
+      "spur": true
+    },
+    "dock_4": {
+      "pos": [
+        8.6,
+        0.5
+      ],
+      "type": "dock",
+      "material": null,
+      "spur": true
+    },
+    "dock_5": {
+      "pos": [
+        9.2,
+        0.5
+      ],
+      "type": "dock",
+      "material": null,
+      "spur": true
+    }
+  },
+  "edges": [
+    [
+      "dc_west",
+      "dc_east"
+    ],
+    [
+      "dc_east",
+      "wh_dock_0"
+    ],
+    [
+      "wh_s_w",
+      "dc_e_wb"
+    ],
+    [
+      "dc_e_wb",
+      "dc_w_wb"
+    ],
+    [
+      "dc_w_wb",
+      "p_ne"
+    ],
+    [
+      "p_ne",
+      "p_n_cp2"
+    ],
+    [
+      "p_n_cp2",
+      "p_n_mid"
+    ],
+    [
+      "p_n_mid",
+      "p_nw"
+    ],
+    [
+      "p_nw",
+      "p_w_cp1"
+    ],
+    [
+      "p_w_cp1",
+      "p_sw"
+    ],
+    [
+      "p_sw",
+      "p_s_mid"
+    ],
+    [
+      "p_s_mid",
+      "dc_west"
+    ],
+    [
+      "p_s_mid",
+      "p_n_mid"
+    ],
+    [
+      "p_nw",
+      "kitchen_k"
+    ],
+    [
+      "kitchen_k",
+      "p_nw"
+    ],
+    [
+      "p_n_cp2",
+      "cp2_in"
+    ],
+    [
+      "cp2_in",
+      "p_n_cp2"
+    ],
+    [
+      "p_w_cp1",
+      "cp1_start"
+    ],
+    [
+      "cp1_start",
+      "p_w_cp1"
+    ],
+    [
+      "wh_s_1",
+      "wh_s_w"
+    ],
+    [
+      "wh_s_2",
+      "wh_s_1"
+    ],
+    [
+      "wh_s_3",
+      "wh_s_2"
+    ],
+    [
+      "wh_s_4",
+      "wh_s_3"
+    ],
+    [
+      "wh_s_e",
+      "wh_s_4"
+    ],
+    [
+      "wh_s_1",
+      "bay_va_1"
+    ],
+    [
+      "bay_va_1",
+      "wh_s_1"
+    ],
+    [
+      "wh_s_2",
+      "bay_va_2"
+    ],
+    [
+      "bay_va_2",
+      "wh_s_2"
+    ],
+    [
+      "wh_s_3",
+      "bay_bur_1"
+    ],
+    [
+      "bay_bur_1",
+      "wh_s_3"
+    ],
+    [
+      "wh_s_4",
+      "bay_ori_1"
+    ],
+    [
+      "bay_ori_1",
+      "wh_s_4"
+    ],
+    [
+      "wh_s_1",
+      "bay_et_1"
+    ],
+    [
+      "bay_et_1",
+      "wh_s_1"
+    ],
+    [
+      "wh_s_2",
+      "bay_et_2"
+    ],
+    [
+      "bay_et_2",
+      "wh_s_2"
+    ],
+    [
+      "wh_s_3",
+      "bay_cres_1"
+    ],
+    [
+      "bay_cres_1",
+      "wh_s_3"
+    ],
+    [
+      "wh_s_4",
+      "bay_cres_2"
+    ],
+    [
+      "bay_cres_2",
+      "wh_s_4"
+    ],
+    [
+      "wh_dock_0",
+      "wh_dock_1"
+    ],
+    [
+      "wh_dock_1",
+      "wh_dock_2"
+    ],
+    [
+      "wh_dock_2",
+      "wh_dock_3"
+    ],
+    [
+      "wh_dock_3",
+      "wh_dock_4"
+    ],
+    [
+      "wh_dock_4",
+      "wh_dock_5"
+    ],
+    [
+      "wh_dock_5",
+      "wh_se"
+    ],
+    [
+      "wh_se",
+      "wh_s_e"
+    ],
+    [
+      "wh_dock_0",
+      "dock_0"
+    ],
+    [
+      "dock_0",
+      "wh_dock_0"
+    ],
+    [
+      "wh_dock_1",
+      "dock_1"
+    ],
+    [
+      "dock_1",
+      "wh_dock_1"
+    ],
+    [
+      "wh_dock_2",
+      "dock_2"
+    ],
+    [
+      "dock_2",
+      "wh_dock_2"
+    ],
+    [
+      "wh_dock_3",
+      "dock_3"
+    ],
+    [
+      "dock_3",
+      "wh_dock_3"
+    ],
+    [
+      "wh_dock_4",
+      "dock_4"
+    ],
+    [
+      "dock_4",
+      "wh_dock_4"
+    ],
+    [
+      "wh_dock_5",
+      "dock_5"
+    ],
+    [
+      "dock_5",
+      "wh_dock_5"
+    ]
+  ]
+}

@@ -1,0 +1,14 @@
+Loading checkpoint v22
+[Before training]
+  Overall: 0.7672
+    unseen_small_static: 7/7 (100.0%)
+    unseen_small_inject: 6/7 (85.7%)
+    unseen_large_5batch: 16/36 (44.4%)
+[Update 5/80] Overall: 0.1905
+  unseen_small_static: 0/7 (0.0%)
+  unseen_small_inject: 4/7 (57.1%)
+  unseen_large_5batch: 0/36 (0.0%)
+[Update 10/80] Overall: 0.1045
+  unseen_small_static: 1/7 (14.3%)
+  unseen_small_inject: 1/7 (14.3%)
+  unseen_large_5batch: 1/36 (2.8%)

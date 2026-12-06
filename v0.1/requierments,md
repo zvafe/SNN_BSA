@@ -1,0 +1,61 @@
+
+
+
+notes:
+
+    keep the output weights -? put them in a subfolder called 'wights' and index them by version and time
+
+    i like the vibe coded test_window idea but it is executed poorly, use it as inspiration
+
+    snn_option_a_v3.ipynb and test_window.py are vibe coded inside gemini chat and are poorly executed, they are good ideas but performance wise they went backwards
+
+tree
+~/Desktop/factory_ws/training simulation$ tree
+.
+├── best_snn_weights.pt
+├── eons_probe.log
+├── requierments,md
+├── run_sim.py
+├── sim
+│   ├── batch_queue.py
+│   ├── gpu_env.py
+│   ├── __init__.py
+│   ├── inventory.py
+│   ├── khepera4.py
+│   ├── orchestrator.py
+│   ├── __pycache__
+│   │   ├── batch_queue.cpython-312.pyc
+│   │   ├── gpu_env.cpython-312.pyc
+│   │   ├── __init__.cpython-312.pyc
+│   │   ├── inventory.cpython-312.pyc
+│   │   ├── khepera4.cpython-312.pyc
+│   │   ├── orchestrator.cpython-312.pyc
+│   │   ├── simulation.cpython-312.pyc
+│   │   ├── snn_eons.cpython-312.pyc
+│   │   ├── viewer.cpython-312.pyc
+│   │   ├── visualize.cpython-312.pyc
+│   │   └── world_map.cpython-312.pyc
+│   ├── simulation.py
+│   ├── snn_eons.py
+│   ├── viewer.py
+│   ├── visualize.py
+│   └── world_map.py
+├── snn_option_a.ipynb
+├── snn_option_a_v3.ipynb
+├── snn_playback.gif
+├── snn_training_curves.png
+├── snn_training_curves_v3.png
+├── snn_v3_trajectories.png
+├── snn_vs_greedy_trajectories.png
+├── tests
+│   ├── __pycache__
+│   │   ├── test_gpu_snn.cpython-312-pytest-9.2.0.pyc
+│   │   ├── test_simulation.cpython-312-pytest-7.4.4.pyc
+│   │   └── test_simulation.cpython-312-pytest-9.2.0.pyc
+│   ├── test_gpu_snn.py
+│   └── test_simulation.py
+├── test_window.py
+└── view_sim.py
+
+5 directories, 40 files
+andy@pop-os:~/Desktop/factory_ws/training simulation$
