@@ -8,3 +8,4 @@ ros/install/
 ros/log/
 *.pyc
 ros/
+AGENTS.md
