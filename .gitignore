@@ -7,3 +7,4 @@ ros/build/
 ros/install/
 ros/log/
 *.pyc
+ros/

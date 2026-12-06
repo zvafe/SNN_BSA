@@ -13,8 +13,6 @@ layer for a small fleet of autonomous mobile robots (AMRs) feeding a tobacco pri
 | **v0.4** | Pivot: **snnTorch Spiking GNN (SGNN)** as a high-level orchestrator; motion handled by Hungarian assignment + A* (`BLUEPRINT.md`, `train_sgnn.py`). | Stable training; SNN now assigns tasks instead of steering wheels. |
 | **v0.5** | **CT-SGNN** (continuous-time spiking GNN with persistent LIF membranes) on a realistic JTI factory layout with two-wave coupled batches; paper draft in `paper/`. | Current version. |
 
-`ros/` contains the ROS 2 Jazzy / Gazebo Harmonic integration (Khepera IV description, dashboard, rosbridge).
-
 ## Download only v0.5
 
 Using git sparse checkout (only fetches what's needed):
