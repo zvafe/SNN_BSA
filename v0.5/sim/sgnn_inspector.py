@@ -24,6 +24,7 @@ from .sgnn_orchestrator import (
     build_hetero_graph,
     decode_assignments,
 )
+from . import ui_theme as T
 
 if TYPE_CHECKING:
     from .dot_sim import DotWarehouseSim
@@ -449,8 +450,8 @@ def _lerp_color(c0: Tuple[int, int, int], c1: Tuple[int, int, int], t: float) ->
     return f"#{r:02x}{g:02x}{b:02x}"
 
 
-class SGNNInspectorPanel(ttk.Frame):
-    """Tkinter 4-tab live inspector widget for CT-SGNN decision epochs."""
+class SGNNInspectorPanel(tk.Frame):
+    """Modern Dark 5-tab live inspector widget for CT-SGNN decision epochs."""
 
     def __init__(
         self,
@@ -458,6 +459,8 @@ class SGNNInspectorPanel(ttk.Frame):
         probe: Optional[SGNNProbe] = None,
         **kwargs: Any,
     ) -> None:
+        kwargs.setdefault("bg", T.BG_CARD)
+        kwargs.setdefault("bd", 0)
         super().__init__(parent, **kwargs)
         self.probe = probe
         self._live_mode: bool = True
@@ -479,27 +482,48 @@ class SGNNInspectorPanel(ttk.Frame):
         self._build_ui()
 
     def _build_ui(self) -> None:
-        # History Scrubber Header
-        hdr = ttk.Frame(self, padding=(4, 4))
+        # History Scrubber Header Bar
+        hdr = tk.Frame(self, bg=T.BG_CARD, padx=10, pady=8)
         hdr.pack(fill=tk.X)
 
         self.prev_btn = ttk.Button(hdr, text="< Prev", width=7, command=self._on_prev)
-        self.prev_btn.pack(side=tk.LEFT, padx=(0, 3))
+        self.prev_btn.pack(side=tk.LEFT, padx=(0, 4))
 
         self.next_btn = ttk.Button(hdr, text="Next >", width=7, command=self._on_next)
-        self.next_btn.pack(side=tk.LEFT, padx=(0, 3))
+        self.next_btn.pack(side=tk.LEFT, padx=(0, 6))
 
-        self.live_btn = ttk.Button(hdr, text="Live", width=6, command=self._on_live)
-        self.live_btn.pack(side=tk.LEFT, padx=(0, 8))
+        # Prominent glowing LIVE pill button
+        self.live_btn = tk.Label(
+            hdr,
+            text="● LIVE",
+            bg=T.ACCENT_EMERALD_BG,
+            fg=T.ACCENT_EMERALD,
+            font=T.font_mono(9, "bold"),
+            padx=10,
+            pady=4,
+            highlightbackground=T.ACCENT_EMERALD,
+            highlightthickness=1,
+            cursor="hand2",
+        )
+        self.live_btn.pack(side=tk.LEFT, padx=(0, 10))
+        self.live_btn.bind("<Button-1>", lambda _e: self._on_live())
 
-        self.epoch_lbl = ttk.Label(
-            hdr, text="No epochs captured", font=("Consolas", 9, "bold")
+        self.epoch_lbl = tk.Label(
+            hdr,
+            text="No epochs captured",
+            bg=T.BG_CARD,
+            fg=T.TEXT_MUTED,
+            font=T.font_mono(9, "bold"),
+            anchor=tk.W,
         )
         self.epoch_lbl.pack(side=tk.LEFT, fill=tk.X, expand=True)
 
-        # Notebook with 5 Tabs
-        self.notebook = ttk.Notebook(self)
-        self.notebook.pack(fill=tk.BOTH, expand=True, pady=(4, 0))
+        tk.Frame(self, bg=T.BORDER, height=1).pack(fill=tk.X)
+
+        # Modern Flat Dark Notebook with 5 Tabs
+        self.notebook = T.DarkNotebook(self)
+        self.notebook.pack(fill=tk.BOTH, expand=True)
+        self.notebook.bind_tab_change(self._on_tab_selected)
 
         self._build_spike_tab()
         self._build_membrane_tab()
@@ -507,60 +531,129 @@ class SGNNInspectorPanel(ttk.Frame):
         self._build_weights_tab()
         self._build_graph_tab()
 
+    def _on_tab_selected(self, tab_idx: int) -> None:
+        if tab_idx == 3:
+            self.refresh_weights()
+        elif self._current_snapshot is not None:
+            if tab_idx == 0:
+                self._draw_spike_tab(self._current_snapshot)
+            elif tab_idx == 1:
+                self._draw_membrane_tab(self._current_snapshot)
+            elif tab_idx == 2:
+                self._draw_matrix_tab(self._current_snapshot)
+            elif tab_idx == 4:
+                self._draw_graph_tab(self._current_snapshot)
+
+    def _update_live_pill(self) -> None:
+        if self._live_mode:
+            self.live_btn.configure(
+                text="● LIVE",
+                bg=T.ACCENT_EMERALD_BG,
+                fg=T.ACCENT_EMERALD,
+                highlightbackground=T.ACCENT_EMERALD,
+            )
+        else:
+            self.live_btn.configure(
+                text="○ HIST",
+                bg=T.BG_INPUT,
+                fg=T.TEXT_MUTED,
+                highlightbackground=T.BORDER,
+            )
+
     def _build_spike_tab(self) -> None:
-        tab = ttk.Frame(self.notebook, padding=6)
-        self.notebook.add(tab, text="1. Spikes & Homeostasis")
+        tab = tk.Frame(self.notebook, bg=T.BG_CANVAS)
+        self.notebook.add(tab, text="1. Spikes")
 
-        self.spike_info_lbl = ttk.Label(
-            tab, text="mean_rate: --  |  target: 0.150  |  homeo_loss: --", font=("Consolas", 9)
+        bar = tk.Frame(tab, bg=T.BG_CARD, padx=10, pady=6)
+        bar.pack(fill=tk.X)
+        self.spike_info_lbl = tk.Label(
+            bar,
+            text="mean_rate: --  |  target S*: 0.15  |  homeo_loss: --",
+            bg=T.BG_CARD,
+            fg=T.TEXT_PRIMARY,
+            font=T.font_mono(9),
+            anchor=tk.W,
         )
-        self.spike_info_lbl.pack(anchor=tk.W, pady=(0, 4))
+        self.spike_info_lbl.pack(fill=tk.X)
+        tk.Frame(tab, bg=T.BORDER, height=1).pack(fill=tk.X)
 
-        self.spike_canvas = tk.Canvas(tab, bg="#181820", highlightthickness=0)
+        self.spike_canvas = tk.Canvas(tab, bg=T.BG_CANVAS, highlightthickness=0)
         self.spike_canvas.pack(fill=tk.BOTH, expand=True)
+        self.spike_canvas.bind(
+            "<Configure>",
+            lambda _e: self._draw_spike_tab(self._current_snapshot) if self._current_snapshot else None,
+        )
 
     def _build_membrane_tab(self) -> None:
-        tab = ttk.Frame(self.notebook, padding=6)
+        tab = tk.Frame(self.notebook, bg=T.BG_CANVAS)
         self.notebook.add(tab, text="2. CT-Membrane")
 
-        self.mem_info_lbl = ttk.Label(
-            tab, text="dt_k: -- s  |  decay exp(-dt_k/tau): --", font=("Consolas", 9)
+        bar = tk.Frame(tab, bg=T.BG_CARD, padx=10, pady=6)
+        bar.pack(fill=tk.X)
+        self.mem_info_lbl = tk.Label(
+            bar,
+            text="dt_k: -- s  |  decay exp(-dt_k/tau): --",
+            bg=T.BG_CARD,
+            fg=T.TEXT_PRIMARY,
+            font=T.font_mono(9),
+            anchor=tk.W,
         )
-        self.mem_info_lbl.pack(anchor=tk.W, pady=(0, 4))
+        self.mem_info_lbl.pack(fill=tk.X)
+        tk.Frame(tab, bg=T.BORDER, height=1).pack(fill=tk.X)
 
-        self.mem_canvas = tk.Canvas(tab, bg="#181820", highlightthickness=0)
+        self.mem_canvas = tk.Canvas(tab, bg=T.BG_CANVAS, highlightthickness=0)
         self.mem_canvas.pack(fill=tk.BOTH, expand=True)
+        self.mem_canvas.bind(
+            "<Configure>",
+            lambda _e: self._draw_membrane_tab(self._current_snapshot) if self._current_snapshot else None,
+        )
 
     def _build_matrix_tab(self) -> None:
-        tab = ttk.Frame(self.notebook, padding=6)
-        self.notebook.add(tab, text="3. Decision Matrix")
+        tab = tk.Frame(self.notebook, bg=T.BG_CANVAS)
+        self.notebook.add(tab, text="3. Matrix")
 
-        self.matrix_canvas = tk.Canvas(tab, bg="#181820", highlightthickness=0)
+        self.matrix_canvas = tk.Canvas(tab, bg=T.BG_CANVAS, highlightthickness=0)
         self.matrix_canvas.pack(fill=tk.BOTH, expand=True)
         self.matrix_canvas.bind("<Motion>", self._on_matrix_hover)
         self.matrix_canvas.bind("<Button-1>", self._on_matrix_click)
-
-        self.cell_detail_lbl = ttk.Label(
-            tab,
-            text="Hover or click a (robot, task) cell to inspect 5D edge features & logit.",
-            font=("Consolas", 9),
-            justify=tk.LEFT,
+        self.matrix_canvas.bind(
+            "<Configure>",
+            lambda _e: self._draw_matrix_tab(self._current_snapshot) if self._current_snapshot else None,
         )
-        self.cell_detail_lbl.pack(anchor=tk.W, pady=(6, 0))
+
+        tk.Frame(tab, bg=T.BORDER, height=1).pack(fill=tk.X)
+        status_bar = tk.Frame(tab, bg=T.BG_CARD, padx=10, pady=7)
+        status_bar.pack(fill=tk.X)
+        self.cell_detail_lbl = tk.Label(
+            status_bar,
+            text="Hover or click a (robot, task) cell to inspect 5D edge features & logit.",
+            bg=T.BG_CARD,
+            fg=T.TEXT_MUTED,
+            font=T.font_mono(9),
+            justify=tk.LEFT,
+            anchor=tk.W,
+        )
+        self.cell_detail_lbl.pack(fill=tk.X)
 
     def _build_weights_tab(self) -> None:
-        tab = ttk.Frame(self.notebook, padding=6)
-        self.notebook.add(tab, text="4. Weights & Features")
+        tab = tk.Frame(self.notebook, bg=T.BG_CANVAS)
+        self.notebook.add(tab, text="4. Weights")
 
-        top = ttk.Frame(tab)
-        top.pack(fill=tk.X, pady=(0, 4))
-        ttk.Label(top, text="pointer_mlp[0] & conv1/conv2 Sensitivity", font=("Consolas", 9)).pack(
-            side=tk.LEFT
-        )
+        top = tk.Frame(tab, bg=T.BG_CARD, padx=10, pady=6)
+        top.pack(fill=tk.X)
+        tk.Label(
+            top,
+            text="pointer_mlp[0] & conv1/conv2 Sensitivity",
+            bg=T.BG_CARD,
+            fg=T.TEXT_PRIMARY,
+            font=T.font_mono(9, "bold"),
+        ).pack(side=tk.LEFT)
         ttk.Button(top, text="Refresh", width=8, command=self.refresh_weights).pack(side=tk.RIGHT)
+        tk.Frame(tab, bg=T.BORDER, height=1).pack(fill=tk.X)
 
-        self.weights_canvas = tk.Canvas(tab, bg="#181820", highlightthickness=0)
+        self.weights_canvas = tk.Canvas(tab, bg=T.BG_CANVAS, highlightthickness=0)
         self.weights_canvas.pack(fill=tk.BOTH, expand=True)
+        self.weights_canvas.bind("<Configure>", lambda _e: self.refresh_weights())
 
     # ------------------------------------------------------------------
     # History Scrubber Controls
@@ -570,6 +663,7 @@ class SGNNInspectorPanel(ttk.Frame):
         self._live_mode = True
         self._view_idx = -1
         self._current_snapshot = None
+        self._update_live_pill()
         self.refresh_weights()
 
     def _history_list(self) -> List[DecisionSnapshot]:
@@ -586,6 +680,7 @@ class SGNNInspectorPanel(ttk.Frame):
             self._view_idx = max(0, len(hist) - 2)
         else:
             self._view_idx = max(0, self._view_idx - 1)
+        self._update_live_pill()
         self._render_snapshot(hist[self._view_idx])
 
     def _on_next(self) -> None:
@@ -598,10 +693,12 @@ class SGNNInspectorPanel(ttk.Frame):
         if self._view_idx >= len(hist) - 1:
             self._live_mode = True
             self._view_idx = len(hist) - 1
+        self._update_live_pill()
         self._render_snapshot(hist[self._view_idx])
 
     def _on_live(self) -> None:
         self._live_mode = True
+        self._update_live_pill()
         hist = self._history_list()
         if hist:
             self._view_idx = len(hist) - 1
@@ -619,7 +716,8 @@ class SGNNInspectorPanel(ttk.Frame):
         self._graph_pinned_edge = None
         self._graph_nodes.clear()
         self._graph_edges.clear()
-        self.epoch_lbl.config(text="No epochs captured (LIVE)")
+        self._update_live_pill()
+        self.epoch_lbl.config(text="Waiting for decision epoch...", fg=T.TEXT_MUTED)
         for cv in (self.spike_canvas, self.mem_canvas, self.matrix_canvas, self.graph_canvas):
             cv.delete("all")
 
@@ -636,12 +734,9 @@ class SGNNInspectorPanel(ttk.Frame):
         hist = self._history_list()
         total = len(hist)
         pos = total if self._live_mode else min(total, self._view_idx + 1)
-        mode_tag = "LIVE" if self._live_mode else "HIST"
         self.epoch_lbl.config(
-            text=(
-                f"Epoch #{snap.epoch_idx} ({pos}/{total} {mode_tag})  |  "
-                f"t={snap.sim_time:5.1f}s  |  dt={snap.dt_k:.2f}s"
-            )
+            text=f"#{snap.epoch_idx} ({pos}/{total}) | t={snap.sim_time:.1f}s | dt={snap.dt_k:.2f}s",
+            fg=T.TEXT_PRIMARY,
         )
 
     def _render_snapshot(self, snap: DecisionSnapshot) -> None:
@@ -658,13 +753,13 @@ class SGNNInspectorPanel(ttk.Frame):
     def _draw_spike_tab(self, snap: DecisionSnapshot) -> None:
         cv = self.spike_canvas
         cv.delete("all")
-        w = max(320, cv.winfo_width() or 480)
-        h = max(260, cv.winfo_height() or 460)
+        w = max(360, cv.winfo_width() or 540)
+        h = max(300, cv.winfo_height() or 520)
 
         self.spike_info_lbl.config(
             text=(
-                f"mean_rate: {snap.mean_rate:.4f}  |  "
-                f"target S*: {snap.target_spike_rate:.2f}  |  "
+                f"mean_rate: {snap.mean_rate:.4f}   |   "
+                f"target S*: {snap.target_spike_rate:.2f}   |   "
                 f"homeo_loss: {snap.homeo_loss:.6f}"
             )
         )
@@ -674,44 +769,43 @@ class SGNNInspectorPanel(ttk.Frame):
                 w * 0.5,
                 h * 0.5,
                 text="No LIF spiking layers (DenseGNNOrchestratorNet active).",
-                fill="#aaa",
-                font=("Consolas", 10),
+                fill=T.TEXT_MUTED,
+                font=T.font_mono(10),
             )
             return
 
-        # Top 62%: Heatmaps for lif2_robot & lif2_task
-        hm_top = 12
+        hm_top = 18
         hm_bottom = int(h * 0.62)
-        pad_l = 66
-        pad_r = 14
-        gap = 22
+        pad_l = 84
+        pad_r = 16
+        gap = 28
 
         robot_spk = snap.spikes.get("lif2_robot")
         task_spk = snap.spikes.get("lif2_task")
 
-        avail_h = max(80, hm_bottom - hm_top - gap)
+        avail_h = max(90, hm_bottom - hm_top - gap)
         r_h = int(avail_h * 0.42)
-        t_h = avail_h - r_h
 
         if robot_spk is not None:
             self._draw_spike_heatmap(
                 cv,
-                robot_spk.mean(dim=0),  # [N_r, 64]
-                title="lif2_robot (4-substep mean rate)",
+                robot_spk.mean(dim=0),
+                title="LIF2 ROBOT  (4-substep mean rate across 64 channels)",
                 row_labels=[f"R{rid}" for rid in snap.robot_ids],
                 x0=pad_l,
-                y0=hm_top + 14,
+                y0=hm_top + 16,
                 x1=w - pad_r,
                 y1=hm_top + r_h,
             )
         if task_spk is not None:
             t_labels = [
-                (it[:8] + ".." if len(it) > 8 else it) for it in snap.task_items
+                (it.capitalize()[:8] + ".." if len(it) > 8 else it.capitalize())
+                for it in snap.task_items
             ]
             self._draw_spike_heatmap(
                 cv,
-                task_spk.mean(dim=0),  # [N_t, 64]
-                title="lif2_task (4-substep mean rate)",
+                task_spk.mean(dim=0),
+                title="LIF2 TASK  (4-substep mean rate across 64 channels)",
                 row_labels=t_labels,
                 x0=pad_l,
                 y0=hm_top + r_h + gap,
@@ -719,35 +813,44 @@ class SGNNInspectorPanel(ttk.Frame):
                 y1=hm_bottom,
             )
 
-        # Bottom 35%: Rolling mean_rate line plot
-        plot_y0 = hm_bottom + 24
-        plot_y1 = h - 22
+        # Bottom: Rolling mean_rate line plot
+        plot_y0 = hm_bottom + 30
+        plot_y1 = h - 24
         plot_x0 = pad_l
         plot_x1 = w - pad_r
         cv.create_text(
             plot_x0,
-            plot_y0 - 12,
-            text="Mean Firing Rate History vs Target S*",
-            fill="#ddd",
+            plot_y0 - 14,
+            text="MEAN FIRING RATE HISTORY  vs  TARGET S*",
+            fill=T.TEXT_MUTED,
             anchor=tk.W,
-            font=("Consolas", 8, "bold"),
+            font=T.font_sans(9, "bold"),
         )
-        cv.create_rectangle(plot_x0, plot_y0, plot_x1, plot_y1, outline="#444", fill="#121218")
+        cv.create_rectangle(
+            plot_x0, plot_y0, plot_x1, plot_y1, outline=T.BORDER, fill=T.BG_CARD, width=1
+        )
 
         hist = self._history_list()
         rates = [s.mean_rate for s in hist] or [snap.mean_rate]
         y_max = max(0.35, snap.target_spike_rate * 1.6, max(rates) * 1.15)
 
+        # Horizontal grid lines
+        for frac in (0.25, 0.5, 0.75):
+            gy = plot_y1 - frac * (plot_y1 - plot_y0)
+            cv.create_line(plot_x0 + 1, gy, plot_x1 - 1, gy, fill=T.GRID_LINE, width=1)
+
         # Reference line at target S*
         ref_y = plot_y1 - (snap.target_spike_rate / y_max) * (plot_y1 - plot_y0)
-        cv.create_line(plot_x0, ref_y, plot_x1, ref_y, fill="#ffd166", dash=(4, 3), width=1)
+        cv.create_line(
+            plot_x0, ref_y, plot_x1, ref_y, fill=T.ACCENT_AMBER, dash=(5, 4), width=1.5
+        )
         cv.create_text(
-            plot_x0 - 4,
+            plot_x0 - 8,
             ref_y,
             text=f"S*={snap.target_spike_rate:.2f}",
-            fill="#ffd166",
+            fill=T.ACCENT_AMBER,
             anchor=tk.E,
-            font=("Consolas", 7),
+            font=T.font_mono(8, "bold"),
         )
 
         if len(rates) >= 2:
@@ -756,10 +859,18 @@ class SGNNInspectorPanel(ttk.Frame):
                 px = plot_x0 + (idx / max(1, len(rates) - 1)) * (plot_x1 - plot_x0)
                 py = plot_y1 - min(1.0, max(0.0, r / y_max)) * (plot_y1 - plot_y0)
                 pts.extend([px, py])
-            cv.create_line(*pts, fill="#2a9d8f", width=2)
+            cv.create_line(*pts, fill=T.ACCENT_EMERALD, width=2.2)
+            # Latest point dot
+            cv.create_oval(
+                pts[-2] - 3.5, pts[-1] - 3.5, pts[-2] + 3.5, pts[-1] + 3.5,
+                fill=T.ACCENT_EMERALD, outline=T.TEXT_PRIMARY, width=1,
+            )
         elif len(rates) == 1:
             py = plot_y1 - min(1.0, max(0.0, rates[0] / y_max)) * (plot_y1 - plot_y0)
-            cv.create_oval(plot_x0 - 3, py - 3, plot_x0 + 3, py + 3, fill="#2a9d8f", outline="")
+            cv.create_oval(
+                plot_x0 + 6, py - 4, plot_x0 + 14, py + 4,
+                fill=T.ACCENT_EMERALD, outline=T.TEXT_PRIMARY, width=1,
+            )
 
     def _draw_spike_heatmap(
         self,
@@ -772,33 +883,35 @@ class SGNNInspectorPanel(ttk.Frame):
         x1: float,
         y1: float,
     ) -> None:
-        cv.create_text(x0, y0 - 9, text=title, fill="#ddd", anchor=tk.W, font=("Consolas", 8, "bold"))
+        cv.create_text(
+            x0, y0 - 11, text=title, fill=T.TEXT_MUTED, anchor=tk.W, font=T.font_sans(9, "bold")
+        )
         n_rows, n_cols = rates.shape
         if n_rows == 0 or n_cols == 0:
             return
         cw = (x1 - x0) / n_cols
         ch = (y1 - y0) / n_rows
         vals = rates.tolist()
-        c_low = (24, 24, 36)
-        c_high = (42, 210, 175)
+        c_low = (22, 27, 34)
+        c_high = (56, 189, 248)  # Cyan-Blue
         for r in range(n_rows):
             ry0 = y0 + r * ch
             ry1 = ry0 + ch
             if r < len(row_labels):
                 cv.create_text(
-                    x0 - 4,
+                    x0 - 8,
                     (ry0 + ry1) * 0.5,
                     text=row_labels[r],
-                    fill="#ccc",
+                    fill=T.TEXT_PRIMARY,
                     anchor=tk.E,
-                    font=("Consolas", 7),
+                    font=T.font_mono(9),
                 )
             for c in range(n_cols):
                 v = float(vals[r][c])
                 col = _lerp_color(c_low, c_high, v)
                 cx0 = x0 + c * cw
                 cv.create_rectangle(cx0, ry0, cx0 + cw, ry1, fill=col, outline="")
-        cv.create_rectangle(x0, y0, x1, y1, outline="#444")
+        cv.create_rectangle(x0, y0, x1, y1, outline=T.BORDER, width=1)
 
     # ------------------------------------------------------------------
     # Tab 2: CT-Membrane Monitor
@@ -806,11 +919,11 @@ class SGNNInspectorPanel(ttk.Frame):
     def _draw_membrane_tab(self, snap: DecisionSnapshot) -> None:
         cv = self.mem_canvas
         cv.delete("all")
-        w = max(320, cv.winfo_width() or 480)
-        h = max(260, cv.winfo_height() or 460)
+        w = max(360, cv.winfo_width() or 540)
+        h = max(300, cv.winfo_height() or 520)
 
         self.mem_info_lbl.config(
-            text=f"dt_k: {snap.dt_k:.3f} s  |  decay exp(-dt_k/5.0): {snap.decay_factor:.4f}"
+            text=f"dt_k: {snap.dt_k:.3f} s   |   decay exp(-dt_k/5.0): {snap.decay_factor:.4f}"
         )
 
         if not snap.post_mem:
@@ -818,13 +931,12 @@ class SGNNInspectorPanel(ttk.Frame):
                 w * 0.5,
                 h * 0.5,
                 text="No persistent CT membranes (DenseGNNOrchestratorNet active).",
-                fill="#aaa",
-                font=("Consolas", 10),
+                fill=T.TEXT_MUTED,
+                font=T.font_mono(10),
             )
             return
 
-        # Top half: Pre-decay vs Post-update L2 bars
-        pad_l, pad_r, pad_t = 96, 20, 26
+        pad_l, pad_r, pad_t = 114, 20, 32
         bar_bottom = int(h * 0.50)
 
         pre_l2 = [float(snap.pre_mem[k].norm().item()) if k in snap.pre_mem else 0.0 for k in MEMBRANE_NAMES]
@@ -834,56 +946,62 @@ class SGNNInspectorPanel(ttk.Frame):
 
         cv.create_text(
             pad_l,
-            10,
-            text="Persistent Membrane L2 Norm: Pre-decay (blue) vs Post-update (teal)",
-            fill="#ddd",
+            14,
+            text="MEMBRANE L2 NORM  (Blue: Pre | Green: Post)",
+            fill=T.TEXT_MUTED,
             anchor=tk.W,
-            font=("Consolas", 8, "bold"),
+            font=T.font_sans(9, "bold"),
         )
 
         row_h = (bar_bottom - pad_t) / len(MEMBRANE_NAMES)
-        bar_w_max = max(40, w - pad_l - pad_r - 90)
+        bar_w_max = max(60, w - pad_l - pad_r - 155)
         for i, name in enumerate(MEMBRANE_NAMES):
             ry = pad_t + i * row_h
             cv.create_text(
-                pad_l - 6,
+                pad_l - 8,
                 ry + row_h * 0.45,
                 text=name,
-                fill="#ccc",
+                fill=T.TEXT_PRIMARY,
                 anchor=tk.E,
-                font=("Consolas", 8),
+                font=T.font_mono(9),
             )
-            bh = max(6, row_h * 0.28)
+            bh = max(8, row_h * 0.28)
             w_pre = (pre_l2[i] / max_v) * bar_w_max
             w_post = (post_l2[i] / max_v) * bar_w_max
-            cv.create_rectangle(pad_l, ry + 4, pad_l + w_pre, ry + 4 + bh, fill="#2a7de1", outline="")
-            cv.create_rectangle(pad_l, ry + 6 + bh, pad_l + w_post, ry + 6 + 2 * bh, fill="#2a9d8f", outline="")
+            # Track backgrounds
+            cv.create_rectangle(pad_l, ry + 5, pad_l + bar_w_max, ry + 5 + bh, fill=T.BG_INPUT, outline="")
+            cv.create_rectangle(pad_l, ry + 8 + bh, pad_l + bar_w_max, ry + 8 + 2 * bh, fill=T.BG_INPUT, outline="")
+            # Active bars
+            cv.create_rectangle(pad_l, ry + 5, pad_l + w_pre, ry + 5 + bh, fill=T.ACCENT_BLUE, outline="")
+            cv.create_rectangle(pad_l, ry + 8 + bh, pad_l + w_post, ry + 8 + 2 * bh, fill=T.ACCENT_EMERALD, outline="")
             cv.create_text(
-                pad_l + max(w_pre, w_post) + 6,
+                pad_l + bar_w_max + 8,
                 ry + row_h * 0.45,
-                text=f"L2={post_l2[i]:.2f} |m|={post_abs[i]:.3f}",
-                fill="#bbb",
+                text=f"L2={post_l2[i]:.1f} |m|={post_abs[i]:.2f}",
+                fill=T.TEXT_MUTED,
                 anchor=tk.W,
-                font=("Consolas", 7),
+                font=T.font_mono(8),
             )
 
         # Bottom half: Sparkline of post_mem L2 norms over history
-        sp_top = bar_bottom + 26
-        sp_bottom = h - 22
+        sp_top = bar_bottom + 32
+        sp_bottom = h - 24
         sp_left = pad_l
         sp_right = w - pad_r
         cv.create_text(
             sp_left,
-            sp_top - 12,
-            text="Membrane L2 History",
-            fill="#ddd",
+            sp_top - 14,
+            text="MEMBRANE L2 HISTORY",
+            fill=T.TEXT_MUTED,
             anchor=tk.W,
-            font=("Consolas", 8, "bold"),
+            font=T.font_sans(9, "bold"),
         )
-        cv.create_rectangle(sp_left, sp_top, sp_right, sp_bottom, outline="#444", fill="#121218")
+        cv.create_rectangle(
+            sp_left, sp_top, sp_right, sp_bottom, outline=T.BORDER, fill=T.BG_CARD, width=1
+        )
 
         hist = self._history_list() or [snap]
-        colors = ("#e63946", "#2a7de1", "#2a9d8f", "#ffd166")
+        colors = (T.ACCENT_CORAL, T.ACCENT_CYAN, T.ACCENT_EMERALD, T.ACCENT_AMBER)
         series: Dict[str, List[float]] = {k: [] for k in MEMBRANE_NAMES}
         g_max = 1e-3
         for s in hist:
@@ -897,15 +1015,19 @@ class SGNNInspectorPanel(ttk.Frame):
                 pts: List[float] = []
                 for idx, val in enumerate(series[k]):
                     px = sp_left + (idx / (len(hist) - 1)) * (sp_right - sp_left)
-                    py = sp_bottom - (val / (g_max * 1.1)) * (sp_bottom - sp_top)
+                    py = sp_bottom - (val / (g_max * 1.15)) * (sp_bottom - sp_top - 22)
                     pts.extend([px, py])
-                cv.create_line(*pts, fill=col, width=2)
+                cv.create_line(*pts, fill=col, width=2.0)
 
-        # Compact legend
-        lx = sp_left + 6
-        for k, col in zip(MEMBRANE_NAMES, colors):
-            cv.create_text(lx, sp_top + 10, text=k, fill=col, anchor=tk.W, font=("Consolas", 7, "bold"))
-            lx += 92
+        # Legend inside sparkline header
+        leg_step = max(84, (sp_right - sp_left - 12) / len(MEMBRANE_NAMES))
+        for idx_m, (k, col) in enumerate(zip(MEMBRANE_NAMES, colors)):
+            lx = sp_left + 8 + idx_m * leg_step
+            short_k = k.replace("station", "st").replace("robot", "rob")
+            cv.create_rectangle(lx, sp_top + 10, lx + 8, sp_top + 16, fill=col, outline="")
+            cv.create_text(
+                lx + 12, sp_top + 13, text=short_k, fill=T.TEXT_PRIMARY, anchor=tk.W, font=T.font_mono(8)
+            )
 
     # ------------------------------------------------------------------
     # Tab 3: Live Decision Matrix
@@ -915,20 +1037,20 @@ class SGNNInspectorPanel(ttk.Frame):
         cv.delete("all")
         self._matrix_rects.clear()
 
-        w = max(340, cv.winfo_width() or 480)
-        h = max(240, cv.winfo_height() or 420)
+        w = max(360, cv.winfo_width() or 540)
+        h = max(280, cv.winfo_height() or 460)
 
         n_r, n_cols = snap.assign_probs.shape
         n_t = n_cols - 1
         if n_r == 0 or n_cols == 0:
             return
 
-        pad_l = 86
-        pad_t = 44
-        pad_r = 12
-        pad_b = 14
-        cell_w = max(28, (w - pad_l - pad_r) / n_cols)
-        cell_h = max(26, min(48, (h - pad_t - pad_b) / n_r))
+        pad_l = 96
+        pad_t = 48
+        pad_r = 14
+        pad_b = 18
+        cell_w = max(40, (w - pad_l - pad_r) / n_cols)
+        cell_h = max(34, min(56, (h - pad_t - pad_b) / n_r))
 
         rank_map = {r_idx: rank + 1 for rank, r_idx in enumerate(snap.decode_order)}
 
@@ -937,13 +1059,13 @@ class SGNNInspectorPanel(ttk.Frame):
             cx = pad_l + (j + 0.5) * cell_w
             if j < n_t:
                 avail = bool(snap.avail_mask[j].item())
-                raw_lbl = snap.task_items[j]
-                lbl = raw_lbl[:6] + ".." if len(raw_lbl) > 6 else raw_lbl
-                col = "#eaeaea" if avail else "#666677"
+                raw_lbl = snap.task_items[j].capitalize()
+                lbl = raw_lbl[:5] if len(raw_lbl) > 5 else raw_lbl
+                col = T.TEXT_PRIMARY if avail else T.TEXT_DISABLED
             else:
                 lbl = "NO_OP"
-                col = "#ffd166"
-            cv.create_text(cx, pad_t - 14, text=lbl, fill=col, font=("Consolas", 7, "bold"))
+                col = T.ACCENT_AMBER
+            cv.create_text(cx, pad_t - 18, text=lbl, fill=col, font=T.font_mono(8, "bold"))
 
         # Rows & cells
         probs = snap.assign_probs.tolist()
@@ -954,12 +1076,12 @@ class SGNNInspectorPanel(ttk.Frame):
             rank = rank_map.get(i, i + 1)
             r_lbl = f"#{rank} R{snap.robot_ids[i]}" + ("" if is_idle else " [B]")
             cv.create_text(
-                pad_l - 6,
+                pad_l - 10,
                 (ry0 + ry1) * 0.5,
                 text=r_lbl,
-                fill="#eaeaea" if is_idle else "#777788",
+                fill=T.TEXT_PRIMARY if is_idle else T.TEXT_DISABLED,
                 anchor=tk.E,
-                font=("Consolas", 8, "bold" if is_idle else "normal"),
+                font=T.font_mono(9, "bold" if is_idle else "normal"),
             )
 
             for j in range(n_cols):
@@ -970,26 +1092,28 @@ class SGNNInspectorPanel(ttk.Frame):
                 active_cell = is_idle and is_task_avail
 
                 if active_cell:
-                    fill_col = _lerp_color((24, 30, 48), (42, 157, 143), min(1.0, p * 1.4))
+                    fill_col = _lerp_color((22, 27, 34), (14, 116, 144), min(1.0, p * 1.6))
                 else:
-                    fill_col = "#22222a"
+                    fill_col = T.BG_APP
 
                 is_chosen = snap.chosen.get(i) == j
                 is_selected = self._selected_cell == (i, j)
-                outline_col = "#ffd166" if is_chosen else ("#ffffff" if is_selected else "#333340")
-                outline_w = 3 if is_chosen else (2 if is_selected else 1)
+                outline_col = (
+                    T.ACCENT_CORAL if is_chosen else (T.ACCENT_CYAN if is_selected else T.BORDER)
+                )
+                outline_w = 2.5 if is_chosen else (2.0 if is_selected else 1.0)
 
                 cv.create_rectangle(
-                    cx0 + 1, ry0 + 1, cx1 - 1, ry1 - 1,
+                    cx0 + 2, ry0 + 2, cx1 - 2, ry1 - 2,
                     fill=fill_col, outline=outline_col, width=outline_w
                 )
-                txt_col = "#ffffff" if active_cell else "#666677"
+                txt_col = T.TEXT_PRIMARY if active_cell else T.TEXT_DISABLED
                 cv.create_text(
                     (cx0 + cx1) * 0.5,
                     (ry0 + ry1) * 0.5,
                     text=f"{p:.2f}",
                     fill=txt_col,
-                    font=("Consolas", 7, "bold" if is_chosen else "normal"),
+                    font=T.font_mono(9, "bold" if is_chosen else "normal"),
                 )
                 self._matrix_rects[(i, j)] = (cx0, ry0, cx1, ry1)
 
@@ -1029,7 +1153,8 @@ class SGNNInspectorPanel(ttk.Frame):
 
         if j == n_t:
             self.cell_detail_lbl.config(
-                text=f"Cell (R{rid} [{idle_s}], NO_OP)  |  logit={logit:+.3f}  prob={prob:.3f}"
+                text=f"Cell (R{rid} [{idle_s}], NO_OP)  |  logit={logit:+.3f}  prob={prob:.3f}",
+                fg=T.TEXT_PRIMARY,
             )
             return
 
@@ -1037,11 +1162,12 @@ class SGNNInspectorPanel(ttk.Frame):
         ef = snap.edge_attr[i, j].tolist()
         self.cell_detail_lbl.config(
             text=(
-                f"Cell (R{rid} [{idle_s}], {snap.task_items[j]} @ {snap.candidate_bays[j]} [{avail_s}])\n"
+                f"Cell (R{rid} [{idle_s}], {snap.task_items[j].capitalize()} @ {snap.candidate_bays[j]} [{avail_s}])\n"
                 f"logit={logit:+.3f}  prob={prob:.3f}  |  "
                 f"d_rb={ef[0]:.3f}  d_bi={ef[1]:.3f}  dc_load={ef[2]:.2f}  "
                 f"slack={ef[3]:+.2f}  soc_after={ef[4]:.3f}"
-            )
+            ),
+            fg=T.TEXT_PRIMARY,
         )
 
     # ------------------------------------------------------------------
@@ -1050,16 +1176,16 @@ class SGNNInspectorPanel(ttk.Frame):
     def refresh_weights(self) -> None:
         cv = self.weights_canvas
         cv.delete("all")
-        w = max(320, cv.winfo_width() or 480)
-        h = max(260, cv.winfo_height() or 460)
+        w = max(360, cv.winfo_width() or 540)
+        h = max(300, cv.winfo_height() or 520)
 
         if self.probe is None or self.probe._hooked_model is None:
             cv.create_text(
                 w * 0.5,
                 h * 0.5,
                 text="No model attached to SGNNProbe.",
-                fill="#aaa",
-                font=("Consolas", 10),
+                fill=T.TEXT_MUTED,
+                font=T.font_mono(10),
             )
             return
 
@@ -1067,16 +1193,16 @@ class SGNNInspectorPanel(ttk.Frame):
         blocks = stats.get("pointer_blocks", {})
         conv_layers = stats.get("conv_layers", {})
 
-        pad_l, pad_r, pad_t = 120, 20, 26
+        pad_l, pad_r, pad_t = 132, 16, 32
         bar_bottom = int(h * 0.54)
 
         cv.create_text(
             pad_l,
-            10,
-            text="pointer_mlp[0] Input Sensitivity (mean col L2 norm)",
-            fill="#ddd",
+            14,
+            text="POINTER_MLP[0] INPUT SENSITIVITY  (mean col L2)",
+            fill=T.TEXT_MUTED,
             anchor=tk.W,
-            font=("Consolas", 8, "bold"),
+            font=T.font_sans(9, "bold"),
         )
 
         if blocks:
@@ -1085,60 +1211,67 @@ class SGNNInspectorPanel(ttk.Frame):
             l2s = [blocks[n]["l2_norm"] for n in names]
             max_v = max(1e-4, max(vals) * 1.15)
             row_h = (bar_bottom - pad_t) / len(names)
-            bar_w_max = max(40, w - pad_l - pad_r - 110)
+            bar_w_max = max(60, w - pad_l - pad_r - 138)
 
             for idx, (name, val, l2) in enumerate(zip(names, vals, l2s)):
                 ry = pad_t + idx * row_h
-                col = "#2a9d8f" if name in ("robot_rate", "task_rate") else "#2a7de1"
+                col = T.ACCENT_CYAN if name in ("robot_rate", "task_rate") else T.ACCENT_BLUE
                 bw = (val / max_v) * bar_w_max
                 cv.create_text(
-                    pad_l - 6,
+                    pad_l - 8,
                     ry + row_h * 0.5,
                     text=name,
-                    fill="#ccc",
+                    fill=T.TEXT_PRIMARY,
                     anchor=tk.E,
-                    font=("Consolas", 8),
+                    font=T.font_mono(9),
                 )
                 cv.create_rectangle(
-                    pad_l, ry + 3, pad_l + bw, ry + max(8, row_h - 4), fill=col, outline=""
+                    pad_l, ry + 4, pad_l + bar_w_max, ry + max(10, row_h - 5),
+                    fill=T.BG_INPUT, outline=""
+                )
+                cv.create_rectangle(
+                    pad_l, ry + 4, pad_l + bw, ry + max(10, row_h - 5),
+                    fill=col, outline=""
                 )
                 cv.create_text(
-                    pad_l + bw + 6,
+                    pad_l + bar_w_max + 8,
                     ry + row_h * 0.5,
-                    text=f"colL2={val:.3f} (L2={l2:.2f})",
-                    fill="#bbb",
+                    text=f"{val:.3f} (L2 {l2:.1f})",
+                    fill=T.TEXT_MUTED,
                     anchor=tk.W,
-                    font=("Consolas", 7),
+                    font=T.font_mono(8),
                 )
 
         # Bottom: conv1 and conv2 histograms
-        hist_top = bar_bottom + 24
+        hist_top = bar_bottom + 30
         hist_bottom = h - 22
-        half_w = (w - 36) / 2
+        half_w = (w - 40) / 2
         for idx, conv_name in enumerate(("conv1", "conv2")):
             info = conv_layers.get(conv_name)
-            hx0 = 14 + idx * (half_w + 10)
+            hx0 = 14 + idx * (half_w + 12)
             hx1 = hx0 + half_w
-            cv.create_rectangle(hx0, hist_top, hx1, hist_bottom, outline="#444", fill="#121218")
+            cv.create_rectangle(
+                hx0, hist_top, hx1, hist_bottom, outline=T.BORDER, fill=T.BG_CARD, width=1
+            )
             if not info:
                 continue
             cv.create_text(
                 hx0 + 4,
-                hist_top - 10,
-                text=f"{conv_name} (std={info['std']:.3f}, L2={info['l2_norm']:.1f})",
-                fill="#ddd",
+                hist_top - 14,
+                text=f"{conv_name.upper()}  (std={info['std']:.3f}, L2={info['l2_norm']:.1f})",
+                fill=T.TEXT_MUTED,
                 anchor=tk.W,
-                font=("Consolas", 8, "bold"),
+                font=T.font_sans(9, "bold"),
             )
             counts = info["hist_counts"]
             max_c = max(1, max(counts))
-            bw = (hx1 - hx0 - 8) / len(counts)
+            bw = (hx1 - hx0 - 12) / len(counts)
             for bi, cnt in enumerate(counts):
-                bx0 = hx0 + 4 + bi * bw
-                bh = (cnt / max_c) * (hist_bottom - hist_top - 12)
+                bx0 = hx0 + 6 + bi * bw
+                bh = (cnt / max_c) * (hist_bottom - hist_top - 16)
                 cv.create_rectangle(
-                    bx0, hist_bottom - 2 - bh, bx0 + bw - 1, hist_bottom - 2,
-                    fill="#8338ec" if idx == 0 else "#f77f00",
+                    bx0, hist_bottom - 4 - bh, bx0 + bw - 2, hist_bottom - 4,
+                    fill=T.ACCENT_VIOLET if idx == 0 else T.ACCENT_AMBER,
                     outline="",
                 )
 
@@ -1146,44 +1279,64 @@ class SGNNInspectorPanel(ttk.Frame):
     # Tab 5: Live Graph Diagram (Interactive Schematic View)
     # ------------------------------------------------------------------
     def _build_graph_tab(self) -> None:
-        tab = ttk.Frame(self.notebook, padding=6)
-        self.notebook.add(tab, text="5. Live Graph Diagram")
+        tab = tk.Frame(self.notebook, bg=T.BG_CANVAS)
+        self.notebook.add(tab, text="5. Live Graph")
 
-        top = ttk.Frame(tab)
-        top.pack(fill=tk.X, pady=(0, 4))
+        top = tk.Frame(tab, bg=T.BG_CARD, padx=10, pady=6)
+        top.pack(fill=tk.X)
 
-        ttk.Label(top, text="Substep:", font=("Consolas", 8, "bold")).pack(side=tk.LEFT, padx=(0, 4))
+        tk.Label(
+            top, text="Substep:", bg=T.BG_CARD, fg=T.TEXT_MUTED, font=T.font_sans(9, "bold")
+        ).pack(side=tk.LEFT, padx=(0, 6))
         self.graph_substep_combo = ttk.Combobox(
             top,
             textvariable=self._graph_substep_var,
             values=["All Substeps (Mean)", "Substep 1", "Substep 2", "Substep 3", "Substep 4"],
             state="readonly",
-            width=20,
+            width=19,
         )
-        self.graph_substep_combo.pack(side=tk.LEFT, padx=(0, 8))
+        self.graph_substep_combo.pack(side=tk.LEFT, padx=(0, 10))
         self.graph_substep_combo.bind("<<ComboboxSelected>>", self._on_graph_substep_change)
 
-        ttk.Label(
-            top,
-            text="Solid Red: Chosen | Dashed Red: Masked | Slate: Msg-Pass",
-            font=("Consolas", 8),
-            foreground="#bbb",
-        ).pack(side=tk.RIGHT)
+        # High-contrast edge legend on right
+        leg = tk.Frame(top, bg=T.BG_CARD)
+        leg.pack(side=tk.RIGHT)
+        for sym, txt, fg_c in (
+            ("==", "Chosen", T.ACCENT_CORAL),
+            ("--", "Masked", T.ACCENT_AMBER),
+            ("--", "Msg-Pass", T.TEXT_MUTED),
+        ):
+            tk.Label(
+                leg, text=sym, bg=T.BG_CARD, fg=fg_c, font=T.font_mono(9, "bold")
+            ).pack(side=tk.LEFT, padx=(6, 2))
+            tk.Label(
+                leg, text=txt, bg=T.BG_CARD, fg=T.TEXT_PRIMARY, font=T.font_sans(9)
+            ).pack(side=tk.LEFT, padx=(0, 4))
 
-        self.graph_canvas = tk.Canvas(tab, bg="#14161f", highlightthickness=0)
+        tk.Frame(tab, bg=T.BORDER, height=1).pack(fill=tk.X)
+
+        self.graph_canvas = tk.Canvas(tab, bg=T.BG_CANVAS, highlightthickness=0)
         self.graph_canvas.pack(fill=tk.BOTH, expand=True)
         self.graph_canvas.bind("<Motion>", self._on_graph_hover)
         self.graph_canvas.bind("<Button-1>", self._on_graph_click)
         self.graph_canvas.bind("<Leave>", self._on_graph_leave)
         self.graph_canvas.bind("<Configure>", self._on_graph_resize)
 
-        self.graph_detail_lbl = ttk.Label(
-            tab,
-            text="Hover or click any neuron or (Robot -> Task) edge to inspect dynamics & features.",
-            font=("Consolas", 8),
+        tk.Frame(tab, bg=T.BORDER, height=1).pack(fill=tk.X)
+        status_bar = tk.Frame(tab, bg=T.BG_CARD, padx=10, pady=4, height=30)
+        status_bar.pack(fill=tk.X)
+        status_bar.pack_propagate(False)
+        self.graph_detail_lbl = tk.Label(
+            status_bar,
+            text="Hover or click a neuron or (Robot -> Task) edge to inspect.",
+            bg=T.BG_CARD,
+            fg=T.TEXT_MUTED,
+            font=T.font_mono(9),
             justify=tk.LEFT,
+            anchor=tk.W,
+            width=1,
         )
-        self.graph_detail_lbl.pack(anchor=tk.W, pady=(4, 0))
+        self.graph_detail_lbl.pack(fill=tk.BOTH, expand=True)
 
     def _on_graph_substep_change(self, _event: tk.Event) -> None:
         if self._current_snapshot is not None:
@@ -1328,48 +1481,48 @@ class SGNNInspectorPanel(ttk.Frame):
         n_s = len(snap.station_ids) or 2
         station_ids = snap.station_ids or ["cp1_start", "cp2_in"]
 
-        # Column X coordinates
+        # Column X coordinates with generous horizontal breathing room
         col_x = {
-            "enc": w * 0.12,
-            "lif1": w * 0.37,
-            "lif2": w * 0.63,
-            "wta": w * 0.88,
+            "enc": max(106.0, w * 0.19),
+            "lif1": w * 0.41,
+            "lif2": w * 0.62,
+            "wta": min(w - 94.0, w * 0.81),
         }
 
         # Column Headers
         headers = [
-            ("enc", "Graph Enc", "#d8dee9"),
-            ("lif1", "CT-LIF 1" if snap.is_spiking else "Conv1 SiLU", "#ff6b6b" if snap.is_spiking else "#4ecdc4"),
-            ("lif2", "CT-LIF 2" if snap.is_spiking else "Conv2 SiLU", "#ff6b6b" if snap.is_spiking else "#4ecdc4"),
-            ("wta", "Pointer / WTA", "#ffd166"),
+            ("enc", "GRAPH ENC", T.TEXT_PRIMARY),
+            ("lif1", "CT-LIF 1" if snap.is_spiking else "CONV1 SILU", T.ACCENT_CORAL if snap.is_spiking else T.ACCENT_CYAN),
+            ("lif2", "CT-LIF 2" if snap.is_spiking else "CONV2 SILU", T.ACCENT_CORAL if snap.is_spiking else T.ACCENT_CYAN),
+            ("wta", "POINTER / WTA", T.ACCENT_AMBER),
         ]
         for key, title, col in headers:
             cv.create_text(
-                col_x[key], 14, text=title, fill=col, font=("Consolas", 8, "bold")
+                col_x[key], 18, text=title, fill=col, font=T.font_sans(9, "bold")
             )
 
         # Row Y layout for Cols 1-3: Robots, Tasks, Stations, Roadmap
-        top_y = 38.0
-        bot_y = h - 24.0
+        top_y = 54.0
+        bot_y = h - 22.0
         total_rows = n_r + n_t + n_s + 1
-        row_step = max(16.0, (bot_y - top_y) / max(1, total_rows + 1.5))
-        radius = max(8.0, min(14.0, row_step * 0.36))
+        row_step = max(20.0, (bot_y - top_y) / max(1, total_rows + 1.8))
+        radius = max(9.0, min(14.5, row_step * 0.35))
 
         entity_specs: List[Tuple[str, Optional[int], str, float]] = []
         y_cursor = top_y + radius
         for i, rid in enumerate(snap.robot_ids):
             entity_specs.append(("robot", i, f"R{rid}", y_cursor))
             y_cursor += row_step
-        y_cursor += row_step * 0.25
+        y_cursor += row_step * 0.35
         for j, item_name in enumerate(snap.task_items):
-            short = item_name[:7] + ".." if len(item_name) > 7 else item_name
+            short = item_name.capitalize()[:4]
             entity_specs.append(("task", j, f"T{j}:{short}", y_cursor))
             y_cursor += row_step
-        y_cursor += row_step * 0.25
+        y_cursor += row_step * 0.45
         for s_idx, sid in enumerate(station_ids):
             entity_specs.append(("station", s_idx, sid, y_cursor))
             y_cursor += row_step
-        y_cursor += row_step * 0.2
+        y_cursor += row_step * 0.30
         entity_specs.append(("roadmap", None, f"Aisles({snap.roadmap_count})", min(bot_y - radius, y_cursor)))
 
         # Register Col 1..3 nodes
@@ -1429,7 +1582,7 @@ class SGNNInspectorPanel(ttk.Frame):
         chosen_tasks = set(snap.chosen.values())
         for j in range(n_t):
             wy = top_y + 12.0 + j * wta_step
-            short = snap.task_items[j][:7] + ".." if len(snap.task_items[j]) > 7 else snap.task_items[j]
+            short = snap.task_items[j].capitalize()[:4]
             self._graph_nodes[f"wta:task_{j}"] = {
                 "id": f"wta:task_{j}",
                 "col": "wta",
@@ -1575,39 +1728,53 @@ class SGNNInspectorPanel(ttk.Frame):
 
             kind = edge["kind"]
             if kind == "wta_chosen":
-                col = "#ff3b5c" if not dimmed else "#44222c"
-                width = 3.0 if is_focused_edge else 2.2
+                col = T.ACCENT_CORAL if not dimmed else "#3B1822"
+                width = 3.2 if is_focused_edge else 2.5
                 dash: Any = ()
                 arrow = tk.LAST
             elif kind == "wta_masked":
-                col = "#d9485a" if not dimmed else "#3b2329"
-                width = 2.0 if is_focused_edge else 1.3
-                dash = (4, 3)
+                col = T.ACCENT_AMBER if not dimmed else "#36260E"
+                width = 2.0 if is_focused_edge else 1.4
+                dash = (5, 4)
                 arrow = tk.LAST
             elif kind == "wta_candidate":
-                col = "#7a849e" if not dimmed else "#262a36"
+                col = "#64748B" if not dimmed else "#1F2631"
                 width = 1.8 if is_focused_edge else 1.0
                 dash = ()
                 arrow = tk.LAST
             else:
                 if dimmed:
-                    col = "#222632"
+                    col = "#1A202B"
                 elif edge.get("active", True):
-                    col = "#5a6378" if not is_focused_edge else "#a8b4d0"
+                    col = "#3E4A5E" if not is_focused_edge else T.ACCENT_CYAN
                 else:
-                    col = "#323746"
-                width = 1.6 if is_focused_edge else 1.0
+                    col = "#252D3A"
+                width = 1.8 if is_focused_edge else 1.1
                 dash = () if edge.get("active", True) else (3, 3)
                 arrow = tk.NONE
 
-            cv.create_line(x0, y0, x1, y1, fill=col, width=width, dash=dash, arrow=arrow)
+            # Smooth curved Bezier spline (horizontal tangents)
+            dx = x1 - x0
+            cx_a = x0 + dx * 0.42
+            cx_b = x1 - dx * 0.42
+            cv.create_line(
+                x0, y0, cx_a, y0, cx_b, y1, x1, y1,
+                fill=col,
+                width=width,
+                dash=dash,
+                arrow=arrow,
+                smooth=True,
+                splinesteps=18,
+            )
 
             # Mini vertical spike-train ticks on active message-passing edges
             if edge.get("ticks") and not dimmed:
-                for frac in (0.35, 0.45, 0.55, 0.65):
-                    tx = x0 + (x1 - x0) * frac
-                    ty = y0 + (y1 - y0) * frac
-                    cv.create_line(tx, ty - 4, tx, ty + 4, fill="#ffd166", width=1.4)
+                for frac in (0.36, 0.45, 0.54, 0.63):
+                    # Approximate point along cubic Bezier
+                    u = 1.0 - frac
+                    tx = (u**3) * x0 + 3 * (u**2) * frac * cx_a + 3 * u * (frac**2) * cx_b + (frac**3) * x1
+                    ty = (u**3) * y0 + 3 * (u**2) * frac * y0 + 3 * u * (frac**2) * y1 + (frac**3) * y1
+                    cv.create_line(tx, ty - 4.5, tx, ty + 4.5, fill=T.ACCENT_AMBER, width=1.5)
 
         # Draw Nodes
         sub_idx = self._selected_substep_index()
@@ -1622,100 +1789,114 @@ class SGNNInspectorPanel(ttk.Frame):
 
             if col_type == "enc":
                 norm_v = node.get("enc_norm", 0.0)
-                glow_w = 1.2 + min(2.8, norm_v * 0.45)
+                glow_w = 1.4 + min(2.4, norm_v * 0.40)
                 if is_focused:
                     cv.create_oval(
-                        cx - r - 3, cy - r - 3, cx + r + 3, cy + r + 3,
-                        outline="#ffd166", width=2
+                        cx - r - 3.5, cy - r - 3.5, cx + r + 3.5, cy + r + 3.5,
+                        outline=T.ACCENT_CYAN, width=2.0
                     )
                 cv.create_oval(
                     cx - r, cy - r, cx + r, cy + r,
-                    fill="#1f2330", outline="#f8f9fa", width=glow_w
+                    fill=T.BG_INPUT, outline=T.TEXT_PRIMARY, width=glow_w
                 )
                 # Pulse / input current glyph inside
                 cv.create_line(
-                    cx - r * 0.55, cy + 2,
-                    cx - r * 0.2, cy + 2,
-                    cx, cy - r * 0.45,
-                    cx + r * 0.2, cy + 2,
-                    cx + r * 0.55, cy + 2,
-                    fill="#e9ecef", width=1.2,
+                    cx - r * 0.52, cy + 2,
+                    cx - r * 0.18, cy + 2,
+                    cx, cy - r * 0.46,
+                    cx + r * 0.18, cy + 2,
+                    cx + r * 0.52, cy + 2,
+                    fill=T.ACCENT_CYAN, width=1.4,
                 )
             elif col_type in ("lif1", "lif2"):
                 dyn = node["dyn"]
                 rate = dyn["rate"]
                 sub_rates = dyn["sub_rates"]
-                outline_col = "#ff4d6d" if snap.is_spiking else "#4ecdc4"
-                fill_col = _lerp_color((24, 24, 34), (180, 48, 72) if snap.is_spiking else (42, 157, 143), min(1.0, rate * 1.8))
+                outline_col = T.ACCENT_CORAL if snap.is_spiking else T.ACCENT_CYAN
+                fill_col = _lerp_color(
+                    (22, 27, 34),
+                    (190, 42, 74) if snap.is_spiking else (14, 116, 144),
+                    min(1.0, rate * 1.8),
+                )
 
-                # Persistent self-loop decay arrow above robot and station nodes
+                # Persistent self-loop decay arc above robot/station nodes;
+                # place decay text above top node of each persistent group so it never collides
                 if node["persistent"] and snap.is_spiking:
-                    arc_y0 = cy - r - 11
+                    arc_y0 = cy - r - 9
                     cv.create_arc(
-                        cx - r * 0.7, arc_y0, cx + r * 0.7, cy - r + 5,
-                        start=0, extent=180, style=tk.ARC, outline="#ff8fa3", width=1.3
+                        cx - r * 0.65, arc_y0, cx + r * 0.65, cy - r + 4,
+                        start=0, extent=180, style=tk.ARC, outline="#FB7185", width=1.4
                     )
-                    cv.create_text(
-                        cx, arc_y0 - 4,
-                        text=f"e^(-dt/τ)={snap.decay_factor:.2f}",
-                        fill="#ff8fa3",
-                        font=("Consolas", 6),
-                    )
+                    if node["idx"] == 0:
+                        cv.create_text(
+                            cx, arc_y0 - 8,
+                            text=f"e^(-dt/τ)={snap.decay_factor:.2f}",
+                            fill="#FB7185",
+                            font=T.font_mono(8, "bold"),
+                        )
 
                 if is_focused:
                     cv.create_oval(
-                        cx - r - 3, cy - r - 3, cx + r + 3, cy + r + 3,
-                        outline="#ffd166", width=2
+                        cx - r - 3.5, cy - r - 3.5, cx + r + 3.5, cy + r + 3.5,
+                        outline=T.ACCENT_CYAN, width=2.0
                     )
                 cv.create_oval(
                     cx - r, cy - r, cx + r, cy + r,
-                    fill=fill_col, outline=outline_col, width=2.2 if is_focused else 1.6
+                    fill=fill_col, outline=outline_col, width=2.2 if is_focused else 1.7
                 )
 
                 # Mini 4-bar substep spike-train glyph inside circle
-                bar_w = max(2.0, (r * 1.2) / 4.0)
+                bar_w = max(2.2, (r * 1.24) / 4.0)
                 bx_start = cx - bar_w * 2.0
                 for s_i in range(4):
                     sr = sub_rates[s_i] if s_i < len(sub_rates) else 0.0
-                    bh = max(2.0, min(r * 1.1, sr * r * 2.2))
+                    bh = max(2.0, min(r * 1.05, sr * r * 2.1))
                     bx = bx_start + s_i * bar_w
-                    bar_col = "#ffd166" if (sub_idx == s_i or sr > 0.2) else "#e9ecef"
+                    bar_col = T.ACCENT_AMBER if (sub_idx == s_i or sr > 0.2) else T.TEXT_PRIMARY
                     cv.create_rectangle(
-                        bx + 0.5, cy + r * 0.45 - bh, bx + bar_w - 0.5, cy + r * 0.45,
+                        bx + 0.6, cy + r * 0.45 - bh, bx + bar_w - 0.6, cy + r * 0.45,
                         fill=bar_col, outline=""
                     )
             else:  # Pointer / WTA
                 is_chosen = node.get("chosen", False)
                 if is_focused:
                     cv.create_oval(
-                        cx - r - 3, cy - r - 3, cx + r + 3, cy + r + 3,
-                        outline="#ffd166", width=2
+                        cx - r - 3.5, cy - r - 3.5, cx + r + 3.5, cy + r + 3.5,
+                        outline=T.ACCENT_CYAN, width=2.0
                     )
                 cv.create_oval(
                     cx - r, cy - r, cx + r, cy + r,
-                    fill="#5c1d2e" if is_chosen else "#202433",
-                    outline="#ff3b5c" if is_chosen else "#ffd166",
-                    width=2.2 if is_chosen else 1.4,
+                    fill=T.ACCENT_CORAL_BG if is_chosen else T.BG_INPUT,
+                    outline=T.ACCENT_CORAL if is_chosen else T.ACCENT_AMBER,
+                    width=2.4 if is_chosen else 1.5,
                 )
 
-            # Node label
+            # Node label (crisp >=9pt monospace, ample margin)
             if col_type == "enc":
                 cv.create_text(
-                    cx - r - 4, cy, text=node["label"], fill="#d8dee9", anchor=tk.E, font=("Consolas", 7)
+                    cx - r - 8, cy,
+                    text=node["label"],
+                    fill=T.TEXT_PRIMARY,
+                    anchor=tk.E,
+                    font=T.font_mono(9),
                 )
             elif col_type == "wta":
                 cv.create_text(
-                    cx + r + 4, cy, text=node["label"], fill="#ffd166", anchor=tk.W, font=("Consolas", 7, "bold")
+                    cx + r + 8, cy,
+                    text=node["label"],
+                    fill=T.ACCENT_CORAL if node.get("chosen") else T.ACCENT_AMBER,
+                    anchor=tk.W,
+                    font=T.font_mono(9, "bold"),
                 )
 
         # Draw Floating Tooltip if focused
         if focus_node is not None and focus_node in self._graph_nodes:
             lines = self._format_node_tooltip(snap, self._graph_nodes[focus_node])
-            self.graph_detail_lbl.config(text=" | ".join(lines))
+            self.graph_detail_lbl.config(text="  |  ".join(lines), fg=T.TEXT_PRIMARY)
             self._draw_graph_tooltip(cv, self._graph_hover_xy[0], self._graph_hover_xy[1], lines, w, h)
         elif focus_edge is not None and 0 <= focus_edge < len(self._graph_edges):
             lines = self._format_edge_tooltip(snap, self._graph_edges[focus_edge])
-            self.graph_detail_lbl.config(text=" | ".join(lines))
+            self.graph_detail_lbl.config(text="  |  ".join(lines), fg=T.TEXT_PRIMARY)
             self._draw_graph_tooltip(cv, self._graph_hover_xy[0], self._graph_hover_xy[1], lines, w, h)
 
     def _format_node_tooltip(self, snap: DecisionSnapshot, node: Dict[str, Any]) -> List[str]:
@@ -1764,7 +1945,7 @@ class SGNNInspectorPanel(ttk.Frame):
             r_i = edge["r_idx"]
             t_j = edge["t_idx"]
             rid = snap.robot_ids[r_i]
-            t_lbl = "NO_OP" if t_j >= len(snap.task_items) else snap.task_items[t_j]
+            t_lbl = "NO_OP" if t_j >= len(snap.task_items) else snap.task_items[t_j].capitalize()
             lines = [
                 f"Edge (R{rid} -> {t_lbl}) | status={edge['status']}",
                 f"logit={edge['logit']:+.3f} | prob={edge['prob']:.3f}",
@@ -1789,17 +1970,17 @@ class SGNNInspectorPanel(ttk.Frame):
         if not lines:
             return
         max_len = max(len(l) for l in lines)
-        box_w = min(cw - 16, max(160, max_len * 6.4 + 14))
-        box_h = len(lines) * 14 + 10
-        bx = min(max(6.0, mx + 12), max(6.0, cw - box_w - 6))
-        by = min(max(6.0, my - box_h - 8), max(6.0, ch - box_h - 6))
+        box_w = min(cw - 16, max(190, max_len * 7.2 + 18))
+        box_h = len(lines) * 16 + 12
+        bx = min(max(8.0, mx + 14), max(8.0, cw - box_w - 8))
+        by = min(max(8.0, my - box_h - 10), max(8.0, ch - box_h - 8))
         cv.create_rectangle(
-            bx, by, bx + box_w, by + box_h, fill="#1e2230", outline="#ffd166", width=1.5
+            bx, by, bx + box_w, by + box_h, fill=T.BG_CARD, outline=T.ACCENT_CYAN, width=1.5
         )
         for idx, line in enumerate(lines):
             cv.create_text(
-                bx + 7, by + 6 + idx * 14,
-                text=line, fill="#f8f9fa", anchor=tk.NW, font=("Consolas", 7)
+                bx + 9, by + 7 + idx * 16,
+                text=line, fill=T.TEXT_PRIMARY, anchor=tk.NW, font=T.font_mono(9)
             )
 
     @staticmethod

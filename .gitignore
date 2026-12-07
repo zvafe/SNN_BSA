@@ -9,3 +9,4 @@ ros/log/
 *.pyc
 ros/
 AGENTS.md
+.gui_settings.json

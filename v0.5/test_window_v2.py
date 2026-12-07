@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Interactive 2D Tkinter Test Window v2 for v0.5 CT-SGNN Orchestration.
 
-Visualizes:
+Modern Dark (High-Legibility) engineering dashboard visualizing:
 - SGNN (snnTorch + PyG), DenseGNN, Greedy, and Hungarian orchestrators on DotWarehouseSim
-- Live CT-SGNN Inspector (Spikes & Homeostasis, CT-Membrane, Decision Matrix, Weights)
-- Weight selector auto-loading weights/sgnn_jti_best.pt (plus Browse/Refresh)
-- Live streamed WaypointCommand paths (MOVE, LOAD, UNLOAD) & 5s robot trails
+- Live CT-SGNN Inspector (Spikes, CT-Membrane, Decision Matrix, Weights, Live Graph)
+- Weight selector auto-loading weights/*.pt (plus Browse/Refresh)
+- Cached static warehouse floor + streamed WaypointCommand paths & fading 5s trails
 - Keyboard shortcuts: Space (Play/Pause), N (Step to next decision epoch)
 """
 
@@ -13,13 +13,16 @@ from __future__ import annotations
 
 import collections
 import glob
+import json
 import os
+import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
-from typing import Deque, Dict, List, Optional, Tuple
+from typing import Deque, Dict, Optional, Tuple
 
 import torch
 
+from sim import ui_theme as T
 from sim.dot_sim import DotWarehouseSim
 from sim.sgnn_inspector import DecisionSnapshot, SGNNInspectorPanel, SGNNProbe
 from sim.sgnn_orchestrator import (
@@ -32,14 +35,24 @@ from sim.world_map import WorldMap
 
 DT = 0.1
 TRAIL_MAXLEN = 50  # 5.0s at dt=0.1s
-ROBOT_COLORS = ["#e63946", "#2a7de1", "#2a9d8f", "#8338ec", "#f77f00", "#00b4d8"]
+DEFAULT_MAP_SCALE_PCT = 100.0
+DEFAULT_ROBOT_SCALE_PCT = 100.0
+DEFAULT_FONT_BOOST = 2
+SETTINGS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".gui_settings.json")
 
 
 class TestWindowV2:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
         self.root.title("v0.5 CT-SGNN Warehouse Orchestrator — Test Window v2")
-        self.root.geometry("1620x820")
+        self.root.geometry("1720x900")
+        self.root.minsize(1440, 780)
+
+        self.map_scale_pct: float = DEFAULT_MAP_SCALE_PCT
+        self.robot_scale_pct: float = DEFAULT_ROBOT_SCALE_PCT
+        self._load_settings()
+
+        self.style = T.apply_dark_theme(self.root)
 
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.world_map = WorldMap()
@@ -57,12 +70,161 @@ class TestWindowV2:
         self.step_count = 0
         self._last_orch_time = 0.0
         self._last_epoch_captured = False
+        self._static_cache_size: Tuple[int, int] = (0, 0)
         self.trails: Dict[int, Deque[Tuple[float, float]]] = {}
 
+        self._build_menubar()
         self._build_ui()
         self._bind_shortcuts()
         self._refresh_weights()
         self._reset_sim()
+
+    def _load_settings(self) -> None:
+        if not os.path.exists(SETTINGS_PATH):
+            return
+        try:
+            with open(SETTINGS_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            self.map_scale_pct = max(25.0, min(300.0, float(data.get("map_scale_pct", DEFAULT_MAP_SCALE_PCT))))
+            self.robot_scale_pct = max(25.0, min(300.0, float(data.get("robot_scale_pct", DEFAULT_ROBOT_SCALE_PCT))))
+            T.set_font_boost(int(data.get("font_boost", DEFAULT_FONT_BOOST)))
+        except Exception:
+            pass
+
+    def _save_settings(self) -> None:
+        data = {
+            "map_scale_pct": round(float(self.map_scale_pct), 1),
+            "robot_scale_pct": round(float(self.robot_scale_pct), 1),
+            "font_boost": int(T.get_font_boost()),
+        }
+        try:
+            with open(SETTINGS_PATH, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2)
+        except Exception:
+            pass
+
+    def _build_menubar(self) -> None:
+        menubar = tk.Menu(
+            self.root,
+            bg=T.BG_CARD,
+            fg=T.TEXT_PRIMARY,
+            activebackground=T.BG_HOVER,
+            activeforeground=T.TEXT_PRIMARY,
+            bd=0,
+            relief=tk.FLAT,
+        )
+        options_menu = tk.Menu(
+            menubar,
+            tearoff=0,
+            bg=T.BG_CARD,
+            fg=T.TEXT_PRIMARY,
+            activebackground=T.ACCENT_PRIMARY_BTN,
+            activeforeground="#FFFFFF",
+            bd=1,
+        )
+        options_menu.add_command(
+            label="Map & Robot Size...",
+            command=self._open_size_options_dialog,
+        )
+        options_menu.add_separator()
+        options_menu.add_command(
+            label="Increase Font (+1 pt)",
+            command=lambda: self._adjust_font_boost(1),
+        )
+        options_menu.add_command(
+            label="Decrease Font (-1 pt)",
+            command=lambda: self._adjust_font_boost(-1),
+        )
+        options_menu.add_command(
+            label="Reset Font (Default)",
+            command=lambda: self._adjust_font_boost(None),
+        )
+        menubar.add_cascade(label="Options", menu=options_menu)
+        self.root.config(menu=menubar)
+
+    def _adjust_font_boost(self, delta: Optional[int]) -> None:
+        if delta is None:
+            T.set_font_boost(DEFAULT_FONT_BOOST)
+        else:
+            T.set_font_boost(T.get_font_boost() + delta)
+        self._save_settings()
+        self.style = T.apply_dark_theme(self.root)
+        self._draw(force_static=True)
+        if self.inspector._current_snapshot is not None:
+            self.inspector._render_snapshot(self.inspector._current_snapshot)
+        self.inspector.refresh_weights()
+
+    def _open_size_options_dialog(self) -> None:
+        dlg = tk.Toplevel(self.root)
+        dlg.title("Display Options — Map & Robot Size")
+        dlg.configure(bg=T.BG_APP)
+        dlg.resizable(False, False)
+        dlg.transient(self.root)
+        dlg.grab_set()
+
+        card = T.DarkCard(dlg, title="Scale Settings (%)", pad=14)
+        card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
+
+        map_var = tk.StringVar(value=f"{self.map_scale_pct:.1f}")
+        rob_var = tk.StringVar(value=f"{self.robot_scale_pct:.1f}")
+
+        r1 = tk.Frame(card.body, bg=T.BG_CARD)
+        r1.pack(fill=tk.X, pady=4)
+        tk.Label(
+            r1, text="Map Size (%):", bg=T.BG_CARD, fg=T.TEXT_PRIMARY, font=T.font_sans(10)
+        ).pack(side=tk.LEFT, padx=(0, 8))
+        ttk.Entry(r1, textvariable=map_var, width=8).pack(side=tk.LEFT)
+        tk.Label(
+            r1,
+            text=f"(Default: {DEFAULT_MAP_SCALE_PCT:.1f}%)",
+            bg=T.BG_CARD,
+            fg=T.TEXT_MUTED,
+            font=T.font_mono(9),
+        ).pack(side=tk.LEFT, padx=(8, 0))
+
+        r2 = tk.Frame(card.body, bg=T.BG_CARD)
+        r2.pack(fill=tk.X, pady=4)
+        tk.Label(
+            r2, text="Robot Size (%):", bg=T.BG_CARD, fg=T.TEXT_PRIMARY, font=T.font_sans(10)
+        ).pack(side=tk.LEFT, padx=(0, 8))
+        ttk.Entry(r2, textvariable=rob_var, width=8).pack(side=tk.LEFT)
+        tk.Label(
+            r2,
+            text=f"(Default: {DEFAULT_ROBOT_SCALE_PCT:.1f}%)",
+            bg=T.BG_CARD,
+            fg=T.TEXT_MUTED,
+            font=T.font_mono(9),
+        ).pack(side=tk.LEFT, padx=(8, 0))
+
+        btn_row = tk.Frame(card.body, bg=T.BG_CARD)
+        btn_row.pack(fill=tk.X, pady=(12, 0))
+
+        def _apply(close: bool = False) -> None:
+            try:
+                m_val = float(map_var.get())
+                r_val = float(rob_var.get())
+            except ValueError:
+                messagebox.showerror("Invalid Value", "Please enter numeric percentages (e.g. 100.0).", parent=dlg)
+                return
+            self.map_scale_pct = max(25.0, min(300.0, m_val))
+            self.robot_scale_pct = max(25.0, min(300.0, r_val))
+            self._save_settings()
+            self._draw(force_static=True)
+            if close:
+                dlg.destroy()
+
+        def _reset_defaults() -> None:
+            map_var.set(f"{DEFAULT_MAP_SCALE_PCT:.1f}")
+            rob_var.set(f"{DEFAULT_ROBOT_SCALE_PCT:.1f}")
+            _apply(close=False)
+
+        ttk.Button(btn_row, text="Reset Defaults", command=_reset_defaults).pack(
+            side=tk.LEFT, padx=(0, 6)
+        )
+        ttk.Button(btn_row, text="Cancel", command=dlg.destroy).pack(side=tk.RIGHT)
+        ttk.Button(
+            btn_row, text="Apply & Save", style="Primary.TButton", command=lambda: _apply(True)
+        ).pack(side=tk.RIGHT, padx=(0, 6))
 
     def _bind_shortcuts(self) -> None:
         self.root.bind("<space>", self._on_space_key)
@@ -86,53 +248,90 @@ class TestWindowV2:
         return "break"
 
     def _build_ui(self) -> None:
-        main = ttk.Frame(self.root, padding=8)
+        main = tk.Frame(self.root, bg=T.BG_APP, padx=10, pady=10)
         main.pack(fill=tk.BOTH, expand=True)
 
-        # Left: 2D Canvas
-        left = ttk.Frame(main)
-        left.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        paned = tk.PanedWindow(
+            main,
+            orient=tk.HORIZONTAL,
+            bg=T.BG_APP,
+            sashwidth=6,
+            sashrelief=tk.FLAT,
+            bd=0,
+            opaqueresize=True,
+        )
+        paned.pack(fill=tk.BOTH, expand=True)
 
-        self.canvas_w = 700
-        self.canvas_h = 620
+        # Left Pane: Warehouse Simulation Canvas inside a DarkCard
+        left_card = T.DarkCard(paned, title="Warehouse Floor  —  2-Wave Arena", pad=8)
+
+        self.canvas_w = 640
+        self.canvas_h = 680
         self.canvas = tk.Canvas(
-            left, width=self.canvas_w, height=self.canvas_h, bg="#1e1e24", highlightthickness=0
+            left_card.body,
+            width=self.canvas_w,
+            height=self.canvas_h,
+            bg=T.BG_CANVAS,
+            highlightbackground=T.BORDER,
+            highlightthickness=1,
         )
         self.canvas.pack(fill=tk.BOTH, expand=True)
+        self.canvas.bind("<Configure>", self._on_canvas_configure)
 
-        # Middle: Controls & Metrics
-        mid = ttk.Frame(main, width=320, padding=(10, 0, 10, 0))
-        mid.pack(side=tk.LEFT, fill=tk.Y)
+        # Center Pane: Controls, Metrics & Legend
+        mid = tk.Frame(paned, bg=T.BG_APP, width=360)
+        mid.pack_propagate(False)
 
-        # Right: Live CT-SGNN Inspector
-        insp_frame = ttk.LabelFrame(main, text="Live CT-SGNN Inspector", padding=6)
-        insp_frame.pack(side=tk.RIGHT, fill=tk.BOTH, expand=True)
-        self.inspector = SGNNInspectorPanel(insp_frame, probe=self.probe)
+        # Right Pane: Live CT-SGNN Inspector inside a flush DarkCard
+        right_card = T.DarkCard(paned, title=None, pad=0)
+        self.inspector = SGNNInspectorPanel(right_card.body, probe=self.probe)
         self.inspector.pack(fill=tk.BOTH, expand=True)
 
-        # Orchestrator selection
-        orch_frame = ttk.LabelFrame(mid, text="Orchestrator", padding=8)
-        orch_frame.pack(fill=tk.X, pady=(0, 8))
+        paned.add(left_card, minsize=280, stretch="always")
+        paned.add(mid, minsize=260, width=360, stretch="never")
+        paned.add(right_card, minsize=320, stretch="always")
+
+        # --- Card 1: Orchestrator (Segmented Toggle Pills) ---
+        orch_card = T.DarkCard(mid, title="Orchestrator", pad=8)
+        orch_card.pack(fill=tk.X, pady=(0, 6))
 
         self.orch_var = tk.StringVar(value="SGNN")
+        pill_bar = tk.Frame(
+            orch_card.body,
+            bg=T.BG_INPUT,
+            highlightbackground=T.BORDER,
+            highlightthickness=1,
+            padx=2,
+            pady=2,
+        )
+        pill_bar.pack(fill=tk.X)
+        self._orch_pills: Dict[str, tk.Label] = {}
         for label in ("SGNN", "Greedy", "Hungarian"):
-            ttk.Radiobutton(
-                orch_frame, text=label, value=label, variable=self.orch_var
-            ).pack(anchor=tk.W)
+            pill = tk.Label(
+                pill_bar,
+                text=label,
+                font=T.font_sans(9, "bold"),
+                pady=4,
+                cursor="hand2",
+            )
+            pill.pack(side=tk.LEFT, expand=True, fill=tk.X, padx=1)
+            pill.bind("<Button-1>", lambda _e, val=label: self._select_orchestrator(val))
+            self._orch_pills[label] = pill
+        self._update_orch_pills()
 
-        # Weights selector
-        w_frame = ttk.LabelFrame(mid, text="SGNN Weights (.pt)", padding=8)
-        w_frame.pack(fill=tk.X, pady=(0, 8))
+        # --- Card 2: SGNN Weights (.pt) ---
+        w_card = T.DarkCard(mid, title="SGNN Weights (.pt)", pad=8)
+        w_card.pack(fill=tk.X, pady=(0, 6))
 
         self.weight_var = tk.StringVar(value="")
         self.weight_combo = ttk.Combobox(
-            w_frame, textvariable=self.weight_var, state="readonly"
+            w_card.body, textvariable=self.weight_var, state="readonly"
         )
-        self.weight_combo.pack(fill=tk.X, pady=(0, 6))
+        self.weight_combo.pack(fill=tk.X, pady=(0, 5))
         self.weight_combo.bind("<<ComboboxSelected>>", lambda _e: self._load_selected_weights())
 
-        btn_row = ttk.Frame(w_frame)
-        btn_row.pack(fill=tk.X)
+        btn_row = tk.Frame(w_card.body, bg=T.BG_CARD)
+        btn_row.pack(fill=tk.X, pady=(0, 5))
         ttk.Button(btn_row, text="Load", command=self._load_selected_weights).pack(
             side=tk.LEFT, expand=True, fill=tk.X, padx=(0, 4)
         )
@@ -143,69 +342,175 @@ class TestWindowV2:
             side=tk.LEFT, expand=True, fill=tk.X
         )
 
-        self.weight_status = ttk.Label(w_frame, text="Not loaded", foreground="#aaa")
-        self.weight_status.pack(anchor=tk.W, pady=(4, 0))
+        self.weight_status = tk.Label(
+            w_card.body,
+            text="Not loaded",
+            bg=T.BG_INPUT,
+            fg=T.TEXT_MUTED,
+            font=T.font_mono(8, "bold"),
+            padx=8,
+            pady=4,
+            anchor=tk.W,
+            highlightbackground=T.BORDER,
+            highlightthickness=1,
+        )
+        self.weight_status.pack(fill=tk.X)
 
-        # Simulation Controls
-        ctrl_frame = ttk.LabelFrame(mid, text="Simulation Controls", padding=8)
-        ctrl_frame.pack(fill=tk.X, pady=(0, 8))
+        # --- Card 3: Simulation Controls ---
+        ctrl_card = T.DarkCard(mid, title="Simulation Controls", pad=8)
+        ctrl_card.pack(fill=tk.X, pady=(0, 6))
 
-        c_row = ttk.Frame(ctrl_frame)
-        c_row.pack(fill=tk.X, pady=(0, 4))
-        self.play_btn = ttk.Button(c_row, text="Play (Space)", command=self._toggle_play)
-        self.play_btn.pack(side=tk.LEFT, expand=True, fill=tk.X, padx=(0, 4))
+        self.play_btn = ttk.Button(
+            ctrl_card.body,
+            text="Play  (Space)",
+            style="Primary.TButton",
+            command=self._toggle_play,
+        )
+        self.play_btn.pack(fill=tk.X, pady=(0, 5))
+
+        c_row = tk.Frame(ctrl_card.body, bg=T.BG_CARD)
+        c_row.pack(fill=tk.X, pady=(0, 5))
         ttk.Button(c_row, text="Step", command=self._step_once).pack(
+            side=tk.LEFT, expand=True, fill=tk.X, padx=(0, 4)
+        )
+        ttk.Button(c_row, text="Next Epoch (N)", command=self._step_to_next_epoch).pack(
             side=tk.LEFT, expand=True, fill=tk.X, padx=(0, 4)
         )
         ttk.Button(c_row, text="Reset", command=self._reset_sim).pack(
             side=tk.LEFT, expand=True, fill=tk.X
         )
 
-        ttk.Button(
-            ctrl_frame, text="Next Epoch (N)", command=self._step_to_next_epoch
-        ).pack(fill=tk.X, pady=(0, 6))
-
-        seed_row = ttk.Frame(ctrl_frame)
-        seed_row.pack(fill=tk.X, pady=(0, 6))
-        ttk.Label(seed_row, text="Seed:").pack(side=tk.LEFT)
+        seed_row = tk.Frame(ctrl_card.body, bg=T.BG_CARD)
+        seed_row.pack(fill=tk.X, pady=(2, 6))
+        tk.Label(
+            seed_row, text="Seed", bg=T.BG_CARD, fg=T.TEXT_MUTED, font=T.font_sans(9)
+        ).pack(side=tk.LEFT)
         self.seed_var = tk.IntVar(value=9001)
-        ttk.Entry(seed_row, textvariable=self.seed_var, width=8).pack(side=tk.LEFT, padx=6)
-        ttk.Label(seed_row, text="Batches:").pack(side=tk.LEFT)
+        ttk.Entry(seed_row, textvariable=self.seed_var, width=8).pack(side=tk.LEFT, padx=(6, 12))
+        tk.Label(
+            seed_row, text="Batches", bg=T.BG_CARD, fg=T.TEXT_MUTED, font=T.font_sans(9)
+        ).pack(side=tk.LEFT)
         self.batches_var = tk.IntVar(value=3)
-        ttk.Spinbox(seed_row, from_=1, to=6, textvariable=self.batches_var, width=4).pack(
-            side=tk.LEFT, padx=4
+        ttk.Spinbox(seed_row, from_=1, to=6, textvariable=self.batches_var, width=5).pack(
+            side=tk.LEFT, padx=(6, 0)
         )
 
-        ttk.Label(ctrl_frame, text="Waypoint Coarseness (m):").pack(anchor=tk.W)
+        # Waypoint Coarseness slider with live value readout
+        coarse_hdr = tk.Frame(ctrl_card.body, bg=T.BG_CARD)
+        coarse_hdr.pack(fill=tk.X)
+        tk.Label(
+            coarse_hdr, text="Waypoint Coarseness", bg=T.BG_CARD, fg=T.TEXT_MUTED, font=T.font_sans(9)
+        ).pack(side=tk.LEFT)
+        self.coarse_val_lbl = tk.Label(
+            coarse_hdr, text="0.30 m", bg=T.BG_CARD, fg=T.ACCENT_CYAN, font=T.font_mono(9, "bold")
+        )
+        self.coarse_val_lbl.pack(side=tk.RIGHT)
         self.coarse_var = tk.DoubleVar(value=0.30)
         ttk.Scale(
-            ctrl_frame, from_=0.0, to=1.0, variable=self.coarse_var, orient=tk.HORIZONTAL
-        ).pack(fill=tk.X, pady=(0, 6))
+            ctrl_card.body,
+            from_=0.0,
+            to=1.0,
+            variable=self.coarse_var,
+            orient=tk.HORIZONTAL,
+            command=lambda v: self.coarse_val_lbl.config(text=f"{float(v):.2f} m"),
+        ).pack(fill=tk.X, pady=(2, 6))
 
-        ttk.Label(ctrl_frame, text="Sim Speed (steps/frame):").pack(anchor=tk.W)
+        # Sim Speed slider with live value readout
+        speed_hdr = tk.Frame(ctrl_card.body, bg=T.BG_CARD)
+        speed_hdr.pack(fill=tk.X)
+        tk.Label(
+            speed_hdr, text="Sim Speed (steps/frame)", bg=T.BG_CARD, fg=T.TEXT_MUTED, font=T.font_sans(9)
+        ).pack(side=tk.LEFT)
+        self.speed_val_lbl = tk.Label(
+            speed_hdr, text="1x", bg=T.BG_CARD, fg=T.ACCENT_CYAN, font=T.font_mono(9, "bold")
+        )
+        self.speed_val_lbl.pack(side=tk.RIGHT)
         self.speed_var = tk.IntVar(value=1)
         ttk.Scale(
-            ctrl_frame, from_=1, to=5, variable=self.speed_var, orient=tk.HORIZONTAL
-        ).pack(fill=tk.X)
+            ctrl_card.body,
+            from_=1,
+            to=5,
+            variable=self.speed_var,
+            orient=tk.HORIZONTAL,
+            command=lambda v: self.speed_val_lbl.config(text=f"{int(round(float(v)))}x"),
+        ).pack(fill=tk.X, pady=(2, 0))
 
-        # Live Metrics
-        m_frame = ttk.LabelFrame(mid, text="Live Metrics", padding=8)
-        m_frame.pack(fill=tk.X, pady=(0, 8))
+        # --- Card 4: Live Metrics (Structured 2-Column Grid + Progress Bar) ---
+        m_card = T.DarkCard(mid, title="Live Metrics", pad=8)
+        m_card.pack(fill=tk.X, pady=(0, 6))
 
-        self.metrics_lbl = ttk.Label(m_frame, text="", justify=tk.LEFT, font=("Consolas", 10))
-        self.metrics_lbl.pack(anchor=tk.W)
+        self._metric_vals: Dict[str, tk.Label] = {}
+        metric_rows = (
+            ("orchestrator", "Orchestrator"),
+            ("sim_time", "Sim Time"),
+            ("delivered", "Delivered"),
+            ("collisions", "Collisions"),
+            ("near_misses", "Near Misses"),
+            ("throughput", "Throughput"),
+        )
+        for key, label_txt in metric_rows:
+            row = tk.Frame(m_card.body, bg=T.BG_CARD)
+            row.pack(fill=tk.X, pady=1)
+            tk.Label(
+                row, text=label_txt, bg=T.BG_CARD, fg=T.TEXT_MUTED, font=T.font_sans(9)
+            ).pack(side=tk.LEFT)
+            val_lbl = tk.Label(
+                row, text="--", bg=T.BG_CARD, fg=T.TEXT_PRIMARY, font=T.font_mono(9, "bold")
+            )
+            val_lbl.pack(side=tk.RIGHT)
+            self._metric_vals[key] = val_lbl
+            if key == "delivered":
+                self.delivery_bar = tk.Canvas(
+                    m_card.body, height=6, bg=T.BG_INPUT, highlightthickness=0
+                )
+                self.delivery_bar.pack(fill=tk.X, pady=(2, 3))
 
-        # Legend
-        leg_frame = ttk.LabelFrame(mid, text="Legend", padding=8)
-        leg_frame.pack(fill=tk.X)
-        ttk.Label(
-            leg_frame,
-            text="Solid line: streamed WaypointCommands\n"
-                 "Fading tail: 5s robot trajectory\n"
-                 "Green sq: Storage Bay | Blue sq: Intake\n"
-                 "Space: Pause/Resume | N: Next Epoch",
-            justify=tk.LEFT,
-        ).pack(anchor=tk.W)
+        # --- Card 5: Visual Legend ---
+        leg_card = T.DarkCard(mid, title="Legend & Shortcuts", pad=8)
+        leg_card.pack(fill=tk.X)
+
+        leg_cv = tk.Canvas(leg_card.body, height=78, bg=T.BG_CARD, highlightthickness=0)
+        leg_cv.pack(fill=tk.X)
+        leg_cv.create_line(4, 10, 26, 10, fill=T.ACCENT_CYAN, width=2.5)
+        leg_cv.create_text(
+            34, 10, text="Streamed Waypoints", fill=T.TEXT_PRIMARY, anchor=tk.W, font=T.font_sans(9)
+        )
+        leg_cv.create_line(4, 28, 26, 28, fill=T.TEXT_MUTED, width=1.8, dash=(3, 3))
+        leg_cv.create_text(
+            34, 28, text="5s Robot Trajectory", fill=T.TEXT_PRIMARY, anchor=tk.W, font=T.font_sans(9)
+        )
+        leg_cv.create_rectangle(
+            6, 42, 18, 54, fill=T.ACCENT_EMERALD_BG, outline=T.ACCENT_EMERALD, width=1.8
+        )
+        leg_cv.create_text(
+            26, 48, text="Storage Bay", fill=T.TEXT_PRIMARY, anchor=tk.W, font=T.font_sans(9)
+        )
+        leg_cv.create_rectangle(
+            142, 42, 154, 54, fill=T.ACCENT_BLUE_BG, outline=T.ACCENT_BLUE, width=1.8
+        )
+        leg_cv.create_text(
+            162, 48, text="Intake", fill=T.TEXT_PRIMARY, anchor=tk.W, font=T.font_sans(9)
+        )
+        leg_cv.create_text(
+            4, 68,
+            text="[Space] Play/Pause   [N] Next Epoch",
+            fill=T.TEXT_MUTED,
+            anchor=tk.W,
+            font=T.font_mono(8, "bold"),
+        )
+
+    def _select_orchestrator(self, value: str) -> None:
+        self.orch_var.set(value)
+        self._update_orch_pills()
+        self._update_metrics_display()
+
+    def _update_orch_pills(self) -> None:
+        active = self.orch_var.get()
+        for name, pill in self._orch_pills.items():
+            if name == active:
+                pill.configure(bg=T.ACCENT_PRIMARY_BTN, fg="#FFFFFF")
+            else:
+                pill.configure(bg=T.BG_INPUT, fg=T.TEXT_MUTED)
 
     def _refresh_weights(self) -> None:
         files = sorted(glob.glob("weights/*.pt"))
@@ -215,7 +520,12 @@ class TestWindowV2:
             self.weight_var.set(preferred if preferred in files else files[0])
             self._load_selected_weights()
         else:
-            self.weight_status.config(text="No .pt files in weights/", foreground="#e63946")
+            self.weight_status.config(
+                text="No .pt files in weights/",
+                bg=T.ACCENT_CORAL_BG,
+                fg=T.ACCENT_CORAL,
+                highlightbackground=T.ACCENT_CORAL,
+            )
 
     def _browse_weights(self) -> None:
         path = filedialog.askopenfilename(
@@ -234,7 +544,12 @@ class TestWindowV2:
     def _load_selected_weights(self) -> None:
         path = self.weight_var.get()
         if not path or not os.path.exists(path):
-            self.weight_status.config(text="File not found", foreground="#e63946")
+            self.weight_status.config(
+                text="File not found",
+                bg=T.ACCENT_CORAL_BG,
+                fg=T.ACCENT_CORAL,
+                highlightbackground=T.ACCENT_CORAL,
+            )
             return
         try:
             state_dict = torch.load(path, map_location=self.device)
@@ -256,19 +571,33 @@ class TestWindowV2:
             self.inspector.reset_view()
             kind = "DenseGNN" if is_dense else "CT-SGNN"
             self.weight_status.config(
-                text=f"Loaded [{kind}]: {os.path.basename(path)} ({self.device})",
-                foreground="#2a9d8f",
+                text=f"● {kind} loaded ({self.device})",
+                bg=T.ACCENT_EMERALD_BG,
+                fg=T.ACCENT_EMERALD,
+                highlightbackground=T.ACCENT_EMERALD,
             )
         except Exception as exc:
             messagebox.showerror("Weight Load Error", str(exc))
-            self.weight_status.config(text="Load failed", foreground="#e63946")
+            self.weight_status.config(
+                text="Load failed",
+                bg=T.ACCENT_CORAL_BG,
+                fg=T.ACCENT_CORAL,
+                highlightbackground=T.ACCENT_CORAL,
+            )
+
+    def _set_play_button_state(self, running: bool) -> None:
+        if running:
+            self.play_btn.config(text="Pause  (Space)", style="Pause.TButton")
+        else:
+            self.play_btn.config(text="Play  (Space)", style="Primary.TButton")
 
     def _reset_sim(self) -> None:
         self.running = False
-        self.play_btn.config(text="Play (Space)")
+        self._set_play_button_state(False)
         self.step_count = 0
         self._last_orch_time = 0.0
         self._last_epoch_captured = False
+        self._static_cache_size = (0, 0)
         self.sim.coarseness = float(self.coarse_var.get())
         states = self.sim.reset(
             seed=int(self.seed_var.get()),
@@ -284,11 +613,11 @@ class TestWindowV2:
             rid: collections.deque([(st.x, st.y)], maxlen=TRAIL_MAXLEN)
             for rid, st in states.items()
         }
-        self._draw()
+        self._draw(force_static=True)
 
     def _toggle_play(self) -> None:
         self.running = not self.running
-        self.play_btn.config(text="Pause (Space)" if self.running else "Play (Space)")
+        self._set_play_button_state(self.running)
         if self.running:
             self._loop()
 
@@ -298,7 +627,7 @@ class TestWindowV2:
         for _ in range(max(1, int(self.speed_var.get()))):
             if not self._step_once(redraw=False):
                 self.running = False
-                self.play_btn.config(text="Play (Space)")
+                self._set_play_button_state(False)
                 break
         self._draw()
         if self.running:
@@ -307,7 +636,7 @@ class TestWindowV2:
     def _step_to_next_epoch(self, max_steps: int = 500) -> Optional[DecisionSnapshot]:
         """Step simulation forward until the next decision epoch snapshot, then pause."""
         self.running = False
-        self.play_btn.config(text="Play (Space)")
+        self._set_play_button_state(False)
         captured: Optional[DecisionSnapshot] = None
         for _ in range(max_steps):
             alive = self._step_once(redraw=False)
@@ -345,56 +674,103 @@ class TestWindowV2:
             self._draw()
         return not info.done
 
+    def _on_canvas_configure(self, _event: tk.Event) -> None:
+        self._draw(force_static=True)
+
     def _w2c(self, x: float, y: float) -> Tuple[float, float]:
-        pad = 30.0
-        cw = max(100, self.canvas.winfo_width() or self.canvas_w) - 2 * pad
-        ch = max(100, self.canvas.winfo_height() or self.canvas_h) - 2 * pad
+        pad = 28.0
+        cw = max(120, self.canvas.winfo_width() or self.canvas_w) - 2 * pad
+        ch = max(120, self.canvas.winfo_height() or self.canvas_h) - 2 * pad
         sx = cw / self.world_map.width_m
         sy = ch / self.world_map.height_m
-        scale = min(sx, sy)
+        scale = min(sx, sy) * (self.map_scale_pct / 100.0)
         ox = (cw - self.world_map.width_m * scale) * 0.5 + pad
         oy = (ch - self.world_map.height_m * scale) * 0.5 + pad
         return ox + x * scale, oy + (self.world_map.height_m - y) * scale
 
-    def _draw(self) -> None:
-        self.canvas.delete("all")
+    def _draw_static_layer(self) -> None:
+        self.canvas.delete("static")
+        cw = max(120, self.canvas.winfo_width() or self.canvas_w)
+        ch = max(120, self.canvas.winfo_height() or self.canvas_h)
+        self._static_cache_size = (cw, ch)
 
-        # Arena boundary
         x0, y0 = self._w2c(0.0, self.world_map.height_m)
         x1, y1 = self._w2c(self.world_map.width_m, 0.0)
-        self.canvas.create_rectangle(x0, y0, x1, y1, outline="#555", width=2)
+
+        # Subtle coordinate grid every 2.0m
+        gx = 2.0
+        while gx < self.world_map.width_m:
+            cx, _ = self._w2c(gx, 0.0)
+            self.canvas.create_line(cx, y0, cx, y1, fill=T.GRID_LINE, width=1, tags="static")
+            gx += 2.0
+        gy = 2.0
+        while gy < self.world_map.height_m:
+            _, cy = self._w2c(0.0, gy)
+            self.canvas.create_line(x0, cy, x1, cy, fill=T.GRID_LINE, width=1, tags="static")
+            gy += 2.0
+
+        # Arena boundary
+        self.canvas.create_rectangle(
+            x0, y0, x1, y1, outline=T.WALL_OUTLINE, width=2, tags="static"
+        )
 
         # Obstacles
         for obs in self.world_map.obstacles:
             ox0, oy0 = self._w2c(obs.min_x, obs.max_y)
             ox1, oy1 = self._w2c(obs.max_x, obs.min_y)
-            self.canvas.create_rectangle(ox0, oy0, ox1, oy1, fill="#3a3a44", outline="#555")
+            self.canvas.create_rectangle(
+                ox0, oy0, ox1, oy1,
+                fill=T.WALL_FILL, outline=T.WALL_OUTLINE, width=1.5, tags="static"
+            )
 
-        # Bays & Stations
-        for nid, data in self.world_map.nodes.items():
+        # Bays & Intake Stations
+        for _nid, data in self.world_map.nodes.items():
             nx, ny = self._w2c(data["pos"][0], data["pos"][1])
             ntype = data.get("type", "")
             if ntype == "bay":
                 self.canvas.create_rectangle(
-                    nx - 7, ny - 7, nx + 7, ny + 7, fill="#2a9d8f", outline="#fff"
+                    nx - 8, ny - 8, nx + 8, ny + 8,
+                    fill=T.ACCENT_EMERALD_BG, outline=T.ACCENT_EMERALD, width=2, tags="static"
                 )
             elif ntype == "intake":
                 self.canvas.create_rectangle(
-                    nx - 8, ny - 8, nx + 8, ny + 8, fill="#2a7de1", outline="#fff"
+                    nx - 9, ny - 9, nx + 9, ny + 9,
+                    fill=T.ACCENT_BLUE_BG, outline=T.ACCENT_BLUE, width=2, tags="static"
                 )
 
-        # Robot trails, streamed waypoints, and robot circles
+    def _draw(self, force_static: bool = False) -> None:
+        cur_size = (
+            max(120, self.canvas.winfo_width() or self.canvas_w),
+            max(120, self.canvas.winfo_height() or self.canvas_h),
+        )
+        if force_static or cur_size != self._static_cache_size:
+            self._draw_static_layer()
+
+        self.canvas.delete("dynamic")
         states = self.sim.interpreter.get_states()
+
         for rid, st in states.items():
-            color = ROBOT_COLORS[rid % len(ROBOT_COLORS)]
-            # Trail
+            color = T.ROBOT_COLORS[rid % len(T.ROBOT_COLORS)]
+
+            # Smooth stepped color-fading 5s trail
             pts = list(self.trails.get(rid, []))
             if len(pts) >= 2:
-                flat = []
-                for px, py in pts:
-                    cx, cy = self._w2c(px, py)
-                    flat.extend([cx, cy])
-                self.canvas.create_line(*flat, fill=color, width=1, dash=(2, 3))
+                n_seg = len(pts) - 1
+                # Group into ~6 fade buckets for fast canvas rendering
+                buckets = min(6, n_seg)
+                for b in range(buckets):
+                    i0 = int(b * n_seg / buckets)
+                    i1 = max(i0 + 1, int((b + 1) * n_seg / buckets))
+                    fade_t = (b + 1) / buckets
+                    seg_col = T.blend_hex(T.BG_CANVAS, color, 0.20 + 0.65 * fade_t)
+                    flat = []
+                    for px, py in pts[i0 : i1 + 1]:
+                        cx, cy = self._w2c(px, py)
+                        flat.extend([cx, cy])
+                    if len(flat) >= 4:
+                        self.canvas.create_line(
+                            *flat, fill=seg_col, width=1.8, tags="dynamic"
+                        )
 
             # Streamed WaypointCommand queue
             q = self.sim.interpreter.get_queue(rid)
@@ -403,40 +779,79 @@ class TestWindowV2:
                 for cmd in q:
                     w_pts.append(self._w2c(cmd.x, cmd.y))
                 flat_w = [c for p in w_pts for c in p]
-                self.canvas.create_line(*flat_w, fill=color, width=2)
+                self.canvas.create_line(
+                    *flat_w, fill=color, width=2.4, tags="dynamic"
+                )
                 for cmd in q:
                     wx, wy = self._w2c(cmd.x, cmd.y)
-                    r_wp = 4 if cmd.action in ("LOAD", "UNLOAD") else 2
+                    r_wp = 4.5 if cmd.action in ("LOAD", "UNLOAD") else 2.5
                     self.canvas.create_oval(
-                        wx - r_wp, wy - r_wp, wx + r_wp, wy + r_wp, fill=color, outline="#fff"
+                        wx - r_wp, wy - r_wp, wx + r_wp, wy + r_wp,
+                        fill=color, outline=T.TEXT_PRIMARY, width=1, tags="dynamic"
                     )
 
-            # Robot circle
+            # Robot circle with subtle outer glow ring
             rx, ry = self._w2c(st.x, st.y)
-            r_px = 11
+            r_px = max(5, int(round(14 * (self.robot_scale_pct / 100.0))))
+            glow_col = T.blend_hex(T.BG_CANVAS, color, 0.35)
+            self.canvas.create_oval(
+                rx - r_px - 4, ry - r_px - 4, rx + r_px + 4, ry + r_px + 4,
+                outline=glow_col, width=3, tags="dynamic"
+            )
             self.canvas.create_oval(
                 rx - r_px, ry - r_px, rx + r_px, ry + r_px,
-                fill=color, outline="#ffd166" if st.carrying else "#ffffff", width=2
+                fill=color,
+                outline=T.ACCENT_AMBER if st.carrying else T.TEXT_PRIMARY,
+                width=2.2,
+                tags="dynamic",
             )
             lbl = f"R{rid}" + ("*" if st.carrying else "")
-            self.canvas.create_text(rx, ry, text=lbl, fill="#ffffff", font=("Arial", 8, "bold"))
+            self.canvas.create_text(
+                rx, ry,
+                text=lbl,
+                fill="#FFFFFF",
+                font=T.font_mono(9, "bold"),
+                tags="dynamic",
+            )
 
-        # Update metrics
+        self._update_metrics_display()
+
+    def _update_metrics_display(self) -> None:
         m = self.sim.get_metrics()
         tput = (m.delivered / m.sim_time * 60.0) if m.sim_time > 0 else 0.0
-        self.metrics_lbl.config(
-            text=(
-                f"Orchestrator : {self.orch_var.get()}\n"
-                f"Time         : {m.sim_time:5.1f} s\n"
-                f"Delivered    : {m.delivered} / {m.total_items} ({m.delivery_rate*100:5.1f}%)\n"
-                f"Collisions   : {m.collisions}\n"
-                f"Near Misses  : {m.near_misses}\n"
-                f"Throughput   : {tput:5.1f} items/min"
-            )
+        self._metric_vals["orchestrator"].config(text=self.orch_var.get(), fg=T.ACCENT_CYAN)
+        self._metric_vals["sim_time"].config(text=f"{m.sim_time:5.1f} s")
+        self._metric_vals["delivered"].config(
+            text=f"{m.delivered} / {m.total_items} ({m.delivery_rate * 100:4.1f}%)",
+            fg=T.ACCENT_EMERALD if m.delivered > 0 else T.TEXT_PRIMARY,
         )
+        self._metric_vals["collisions"].config(
+            text=str(m.collisions),
+            fg=T.ACCENT_EMERALD if m.collisions == 0 else T.ACCENT_CORAL,
+        )
+        self._metric_vals["near_misses"].config(
+            text=str(m.near_misses),
+            fg=T.ACCENT_AMBER if m.near_misses > 0 else T.TEXT_PRIMARY,
+        )
+        self._metric_vals["throughput"].config(text=f"{tput:5.1f} /min")
+
+        # Update inline delivery progress bar
+        self.delivery_bar.delete("all")
+        bw = max(80, self.delivery_bar.winfo_width() or 280)
+        frac = max(0.0, min(1.0, m.delivery_rate))
+        if frac > 0:
+            self.delivery_bar.create_rectangle(
+                0, 0, bw * frac, 6, fill=T.ACCENT_EMERALD, outline=""
+            )
 
 
 def main() -> None:
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except Exception:
+            pass
     root = tk.Tk()
     TestWindowV2(root)
     root.mainloop()
