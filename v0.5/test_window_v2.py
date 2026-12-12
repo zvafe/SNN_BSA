@@ -57,7 +57,7 @@ class TestWindowV2:
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.world_map = WorldMap()
         self.sim = DotWarehouseSim(
-            world_map=self.world_map, num_robots=4, max_time=120.0, coarseness=0.3
+            world_map=self.world_map, num_robots=6, max_time=450.0, coarseness=0.0
         )
 
         self.greedy = GreedyDotOrchestrator()
@@ -390,10 +390,18 @@ class TestWindowV2:
         tk.Label(
             seed_row, text="Batches", bg=T.BG_CARD, fg=T.TEXT_MUTED, font=T.font_sans(9)
         ).pack(side=tk.LEFT)
-        self.batches_var = tk.IntVar(value=3)
+        self.batches_var = tk.IntVar(value=5)
         ttk.Spinbox(seed_row, from_=1, to=6, textvariable=self.batches_var, width=5).pack(
             side=tk.LEFT, padx=(6, 0)
         )
+
+        self.jti_shift_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(
+            ctrl_card.body,
+            text="JTI 2-Wave Shift (6 robots, 450s)",
+            variable=self.jti_shift_var,
+            command=self._reset_sim,
+        ).pack(anchor=tk.W, pady=(0, 6))
 
         # Waypoint Coarseness slider with live value readout
         coarse_hdr = tk.Frame(ctrl_card.body, bg=T.BG_CARD)
@@ -402,10 +410,10 @@ class TestWindowV2:
             coarse_hdr, text="Waypoint Coarseness", bg=T.BG_CARD, fg=T.TEXT_MUTED, font=T.font_sans(9)
         ).pack(side=tk.LEFT)
         self.coarse_val_lbl = tk.Label(
-            coarse_hdr, text="0.30 m", bg=T.BG_CARD, fg=T.ACCENT_CYAN, font=T.font_mono(9, "bold")
+            coarse_hdr, text="0.00 m", bg=T.BG_CARD, fg=T.ACCENT_CYAN, font=T.font_mono(9, "bold")
         )
         self.coarse_val_lbl.pack(side=tk.RIGHT)
-        self.coarse_var = tk.DoubleVar(value=0.30)
+        self.coarse_var = tk.DoubleVar(value=0.0)
         ttk.Scale(
             ctrl_card.body,
             from_=0.0,
@@ -604,6 +612,7 @@ class TestWindowV2:
             num_batches=int(self.batches_var.get()),
             min_items_per_batch=2,
             max_items_per_batch=4,
+            jti_shift=bool(self.jti_shift_var.get()),
         )
         if self.sgnn_policy is not None:
             self.sgnn_policy.reset()

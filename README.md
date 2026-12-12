@@ -1,7 +1,11 @@
 # SNN_BSA — Spiking Neural Network Orchestrator for Factory AMR Fleets
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/zvafe/SNN_BSA/blob/main/v0.5/colab_demo_v05.ipynb)
+
 Research workspace exploring spiking neural networks (SNNs) as the centralized task-allocation
 layer for a small fleet of autonomous mobile robots (AMRs) feeding a tobacco primary-processing line.
+
+> **Interactive Browser Demo (No Local Setup):** Click **Open in Colab** above to run `v0.5/colab_demo_v05.ipynb` on any computer — includes live HTML5 factory animations, side-by-side Greedy vs. CT-SGNN comparison, interactive `SGNNProbe` spike/membrane X-Ray, and ONNX latency benchmarking.
 
 ## Evolution
 

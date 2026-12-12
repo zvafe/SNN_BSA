@@ -10,9 +10,18 @@ from __future__ import annotations
 import collections
 from dataclasses import dataclass
 import math
-import tkinter as tk
-from tkinter import ttk
 from typing import TYPE_CHECKING, Any, Deque, Dict, List, Optional, Tuple
+
+try:
+    import tkinter as tk
+    from tkinter import ttk
+    from . import ui_theme as T
+    _HAS_TK = True
+except ImportError:  # Headless environment (e.g., Google Colab without python3-tk)
+    tk = None  # type: ignore[assignment]
+    ttk = None  # type: ignore[assignment]
+    T = None  # type: ignore[assignment]
+    _HAS_TK = False
 
 import snntorch as snn
 import torch
@@ -24,7 +33,6 @@ from .sgnn_orchestrator import (
     build_hetero_graph,
     decode_assignments,
 )
-from . import ui_theme as T
 
 if TYPE_CHECKING:
     from .dot_sim import DotWarehouseSim
@@ -450,15 +458,20 @@ def _lerp_color(c0: Tuple[int, int, int], c1: Tuple[int, int, int], t: float) ->
     return f"#{r:02x}{g:02x}{b:02x}"
 
 
-class SGNNInspectorPanel(tk.Frame):
+_TK_FRAME_BASE = tk.Frame if _HAS_TK else object
+
+
+class SGNNInspectorPanel(_TK_FRAME_BASE):  # type: ignore[misc]
     """Modern Dark 5-tab live inspector widget for CT-SGNN decision epochs."""
 
     def __init__(
         self,
-        parent: tk.Misc,
+        parent: Any,
         probe: Optional[SGNNProbe] = None,
         **kwargs: Any,
     ) -> None:
+        if not _HAS_TK:
+            raise RuntimeError("SGNNInspectorPanel requires tkinter (desktop display).")
         kwargs.setdefault("bg", T.BG_CARD)
         kwargs.setdefault("bd", 0)
         super().__init__(parent, **kwargs)
