@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import math
+import shutil
+import subprocess
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -353,6 +355,58 @@ def _downsample_frames(frames: List[FrameRecord], stride: int, max_frames: int) 
     return out
 
 
+_NVENC_AVAILABLE: Optional[bool] = None
+
+
+def _has_nvenc() -> bool:
+    """Detect whether ffmpeg supports NVIDIA NVENC H.264 hardware encoding."""
+    global _NVENC_AVAILABLE
+    if _NVENC_AVAILABLE is not None:
+        return _NVENC_AVAILABLE
+    if not shutil.which("ffmpeg"):
+        _NVENC_AVAILABLE = False
+        return False
+    try:
+        out = subprocess.check_output(
+            ["ffmpeg", "-hide_banner", "-encoders"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=5,
+        )
+        _NVENC_AVAILABLE = "h264_nvenc" in out
+    except Exception:
+        _NVENC_AVAILABLE = False
+    return _NVENC_AVAILABLE
+
+
+def _anim_to_html(anim: animation.FuncAnimation, fps: int, render_mode: str = "auto") -> str:
+    """Encode animation to HTML5 video (ffmpeg/NVENC) when available, else jshtml."""
+    mode = (render_mode or "auto").lower()
+    if mode in ("auto", "video") and shutil.which("ffmpeg"):
+        old_codec = matplotlib.rcParams.get("animation.codec", "h264")
+        old_args = matplotlib.rcParams.get("animation.extra_args", [])
+        try:
+            if _has_nvenc():
+                matplotlib.rcParams["animation.codec"] = "h264_nvenc"
+                matplotlib.rcParams["animation.extra_args"] = ["-preset", "p1", "-pix_fmt", "yuv420p"]
+            else:
+                matplotlib.rcParams["animation.codec"] = "libx264"
+                matplotlib.rcParams["animation.extra_args"] = ["-preset", "ultrafast", "-pix_fmt", "yuv420p"]
+            return anim.to_html5_video()
+        except Exception:
+            # Fall back to software libx264 if NVENC fails (e.g., no GPU driver), then jshtml
+            try:
+                matplotlib.rcParams["animation.codec"] = "libx264"
+                matplotlib.rcParams["animation.extra_args"] = ["-preset", "ultrafast", "-pix_fmt", "yuv420p"]
+                return anim.to_html5_video()
+            except Exception:
+                pass
+        finally:
+            matplotlib.rcParams["animation.codec"] = old_codec
+            matplotlib.rcParams["animation.extra_args"] = old_args
+    return anim.to_jshtml(fps=fps)
+
+
 def animate_shift_html(
     trace: EpisodeTrace,
     world_map: WorldMap,
@@ -361,8 +415,9 @@ def animate_shift_html(
     stride: int = 1,
     max_frames: int = 120,
     save_path: Optional[str] = None,
+    render_mode: str = "auto",
 ) -> str:
-    """Create an interactive HTML5 JS animation of a single shift (zero ffmpeg required)."""
+    """Create an interactive HTML5 animation of a single shift (NVENC/ffmpeg video or jshtml)."""
     frames = _downsample_frames(trace.frames, stride=stride, max_frames=max_frames)
 
     fig, ax = plt.subplots(figsize=(8.6, 4.7), dpi=85, facecolor=BG_DARK)
@@ -399,7 +454,7 @@ def animate_shift_html(
     anim = animation.FuncAnimation(fig, _update, frames=len(frames), interval=1000 / fps, blit=False)
     if save_path:
         anim.save(save_path, fps=fps, dpi=120)
-    html = anim.to_jshtml(fps=fps)
+    html = _anim_to_html(anim, fps=fps, render_mode=render_mode)
     plt.close(fig)
     return html
 
@@ -412,6 +467,7 @@ def animate_comparison_html(
     stride: int = 1,
     max_frames: int = 120,
     save_path: Optional[str] = None,
+    render_mode: str = "auto",
 ) -> str:
     """Create a synchronized side-by-side HTML5 animation comparing two policies."""
     f_l = _downsample_frames(trace_left.frames, stride=stride, max_frames=max_frames)
@@ -463,7 +519,7 @@ def animate_comparison_html(
     anim = animation.FuncAnimation(fig, _update, frames=n_frames, interval=1000 / fps, blit=False)
     if save_path:
         anim.save(save_path, fps=fps, dpi=120)
-    html = anim.to_jshtml(fps=fps)
+    html = _anim_to_html(anim, fps=fps, render_mode=render_mode)
     plt.close(fig)
     return html
 
@@ -600,14 +656,21 @@ def benchmark_onnx(
     onnx_path: str,
     n_warmup: int = 20,
     n_runs: int = 200,
-) -> Dict[str, float]:
-    """Benchmark single-thread CPU latency of the exported CT-SGNN ONNX graph."""
+    use_gpu: bool = False,
+) -> Dict[str, Any]:
+    """Benchmark latency of the exported CT-SGNN ONNX graph on CPU (1 thread) or CUDA GPU."""
     import onnxruntime as ort
 
     opts = ort.SessionOptions()
-    opts.intra_op_num_threads = 1
-    opts.inter_op_num_threads = 1
-    sess = ort.InferenceSession(onnx_path, sess_options=opts, providers=["CPUExecutionProvider"])
+    if use_gpu and "CUDAExecutionProvider" in ort.get_available_providers():
+        providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
+    else:
+        opts.intra_op_num_threads = 1
+        opts.inter_op_num_threads = 1
+        providers = ["CPUExecutionProvider"]
+
+    sess = ort.InferenceSession(onnx_path, sess_options=opts, providers=providers)
+    active_provider = sess.get_providers()[0]
 
     feed = {}
     for inp in sess.get_inputs():
@@ -628,9 +691,93 @@ def benchmark_onnx(
 
     arr = np.array(times_ms, dtype=np.float64)
     return {
+        "provider": active_provider,
         "mean_ms": float(arr.mean()),
         "p50_ms": float(np.median(arr)),
         "p95_ms": float(np.percentile(arr, 95)),
         "min_ms": float(arr.min()),
         "sample_spike_rate": float(out[1]) if len(out) > 1 else 0.0,
+    }
+
+
+def warmup_model(
+    model: Any,
+    world_map: WorldMap,
+    device: Any,
+    n_iters: int = 5,
+) -> float:
+    """Run a few dummy forward passes to pre-compile CUDA kernels and allocate caches."""
+    import torch
+    from .sgnn_orchestrator import build_hetero_graph
+
+    sim = DotWarehouseSim(world_map=world_map, num_robots=6, max_time=60.0)
+    sim.reset(seed=9001, jti_shift=True, num_batches=5)
+    data, _ = build_hetero_graph(sim, dt_k=0.5, device=device)
+
+    model.eval()
+    t0 = time.perf_counter()
+    with torch.inference_mode():
+        for _ in range(max(1, n_iters)):
+            if hasattr(model, "reset_membrane"):
+                model.reset_membrane()
+            model(data, dt_k=0.5)
+        if hasattr(model, "reset_membrane"):
+            model.reset_membrane()
+    if getattr(device, "type", str(device)) == "cuda" and torch.cuda.is_available():
+        torch.cuda.synchronize()
+    return (time.perf_counter() - t0) * 1000.0
+
+
+def benchmark_pytorch_inference(
+    model: Any,
+    world_map: WorldMap,
+    device: Any,
+    n_warmup: int = 20,
+    n_runs: int = 200,
+) -> Dict[str, float]:
+    """Measure single-graph PyTorch forward latency on CPU or CUDA (with proper sync)."""
+    import torch
+    from .sgnn_orchestrator import build_hetero_graph
+
+    sim = DotWarehouseSim(world_map=world_map, num_robots=6, max_time=60.0)
+    sim.reset(seed=9001, jti_shift=True, num_batches=5)
+    data, _ = build_hetero_graph(sim, dt_k=0.5, device=device)
+
+    is_cuda = getattr(device, "type", str(device)) == "cuda" and torch.cuda.is_available()
+    model.eval()
+
+    with torch.inference_mode():
+        for _ in range(n_warmup):
+            if hasattr(model, "reset_membrane"):
+                model.reset_membrane()
+            model(data, dt_k=0.5)
+        if is_cuda:
+            torch.cuda.synchronize()
+
+        times_ms = []
+        for _ in range(n_runs):
+            if hasattr(model, "reset_membrane"):
+                model.reset_membrane()
+            if is_cuda:
+                start_ev = torch.cuda.Event(enable_timing=True)
+                end_ev = torch.cuda.Event(enable_timing=True)
+                start_ev.record()
+                model(data, dt_k=0.5)
+                end_ev.record()
+                torch.cuda.synchronize()
+                times_ms.append(float(start_ev.elapsed_time(end_ev)))
+            else:
+                t0 = time.perf_counter()
+                model(data, dt_k=0.5)
+                times_ms.append((time.perf_counter() - t0) * 1000.0)
+
+        if hasattr(model, "reset_membrane"):
+            model.reset_membrane()
+
+    arr = np.array(times_ms, dtype=np.float64)
+    return {
+        "mean_ms": float(arr.mean()),
+        "p50_ms": float(np.median(arr)),
+        "p95_ms": float(np.percentile(arr, 95)),
+        "min_ms": float(arr.min()),
     }

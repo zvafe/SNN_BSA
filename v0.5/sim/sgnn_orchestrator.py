@@ -708,17 +708,28 @@ class SGNNOrchestratorPolicy:
         self.model.reset_membrane()
         self.last_mean_rate = 0.0
 
-    @torch.no_grad()
+    @torch.inference_mode()
     def step_orchestrate(self, sim: "DotWarehouseSim", dt_k: float = 0.1) -> None:
-        data, meta = build_hetero_graph(sim, dt_k=dt_k, device=self.device)
+        is_cuda = self.device.type == "cuda"
+        # Build tiny graph on CPU and transfer once to avoid ~14 per-tensor H2D launches
+        data, meta = build_hetero_graph(
+            sim,
+            dt_k=dt_k,
+            device=torch.device("cpu") if is_cuda else self.device,
+        )
         if len(meta.candidate_items) == 0 or not bool(meta.avail_mask.any().item()):
             return
+
+        if is_cuda:
+            data = data.to(self.device, non_blocking=True)
 
         assign_logits, _, mean_rate = self.model(data, dt_k=dt_k)
         self.last_mean_rate = float(mean_rate.item())
 
+        # Decode the small [N_r, N_t+1] logits tensor on CPU to avoid ~25 CUDA syncs
+        logits_dec = assign_logits.detach().cpu() if is_cuda else assign_logits
         chosen, _, _ = decode_assignments(
-            assign_logits,
+            logits_dec,
             meta.idle_mask,
             meta.avail_mask,
             deterministic=self.deterministic,
