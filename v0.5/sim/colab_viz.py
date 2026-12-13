@@ -11,10 +11,13 @@ Pure PyTorch + Matplotlib module with zero Tkinter dependency. Designed to:
 
 from __future__ import annotations
 
+import base64
 from dataclasses import dataclass, field
 import math
+import os
 import shutil
 import subprocess
+import tempfile
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -380,30 +383,35 @@ def _has_nvenc() -> bool:
 
 
 def _anim_to_html(anim: animation.FuncAnimation, fps: int, render_mode: str = "auto") -> str:
-    """Encode animation to HTML5 video (ffmpeg/NVENC) when available, else jshtml."""
+    """Encode animation to HTML5 H.264 MP4 via FFMpegWriter, with safe jshtml fallback."""
     mode = (render_mode or "auto").lower()
     if mode in ("auto", "video") and shutil.which("ffmpeg"):
-        old_codec = matplotlib.rcParams.get("animation.codec", "h264")
-        old_args = matplotlib.rcParams.get("animation.extra_args", [])
         try:
-            if _has_nvenc():
-                matplotlib.rcParams["animation.codec"] = "h264_nvenc"
-                matplotlib.rcParams["animation.extra_args"] = ["-preset", "p1", "-pix_fmt", "yuv420p"]
-            else:
-                matplotlib.rcParams["animation.codec"] = "libx264"
-                matplotlib.rcParams["animation.extra_args"] = ["-preset", "ultrafast", "-pix_fmt", "yuv420p"]
-            return anim.to_html5_video()
-        except Exception:
-            # Fall back to software libx264 if NVENC fails (e.g., no GPU driver), then jshtml
-            try:
-                matplotlib.rcParams["animation.codec"] = "libx264"
-                matplotlib.rcParams["animation.extra_args"] = ["-preset", "ultrafast", "-pix_fmt", "yuv420p"]
-                return anim.to_html5_video()
-            except Exception:
-                pass
-        finally:
-            matplotlib.rcParams["animation.codec"] = old_codec
-            matplotlib.rcParams["animation.extra_args"] = old_args
+            writer = animation.FFMpegWriter(
+                fps=fps,
+                codec="libx264",
+                extra_args=[
+                    "-preset", "ultrafast",
+                    "-crf", "26",
+                    "-pix_fmt", "yuv420p",
+                    "-movflags", "+faststart",
+                    "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2",
+                ],
+            )
+            with tempfile.TemporaryDirectory() as tmpdir:
+                mp4_path = os.path.join(tmpdir, "anim.mp4")
+                anim.save(mp4_path, writer=writer)
+                with open(mp4_path, "rb") as f:
+                    b64 = base64.b64encode(f.read()).decode("ascii")
+            return (
+                '<video controls autoplay loop muted playsinline '
+                'style="max-width:100%; height:auto; border-radius:6px; background:#0f172a;">'
+                f'<source src="data:video/mp4;base64,{b64}" type="video/mp4">'
+                'Your browser does not support HTML5 video.'
+                '</video>'
+            )
+        except Exception as exc:
+            print(f"[colab_viz] Video encoding failed ({exc}); falling back to jshtml.")
     return anim.to_jshtml(fps=fps)
 
 
@@ -417,46 +425,48 @@ def animate_shift_html(
     save_path: Optional[str] = None,
     render_mode: str = "auto",
 ) -> str:
-    """Create an interactive HTML5 animation of a single shift (NVENC/ffmpeg video or jshtml)."""
+    """Create an interactive HTML5 animation of a single shift (ffmpeg MP4 video or jshtml)."""
     frames = _downsample_frames(trace.frames, stride=stride, max_frames=max_frames)
 
-    fig, ax = plt.subplots(figsize=(8.6, 4.7), dpi=85, facecolor=BG_DARK)
-    _draw_static_floor(ax, world_map)
-    n_robots = len(frames[0].robot_xy)
-    circles, carry_rings, labels, trails = _setup_robot_artists(ax, n_robots)
+    # dpi=80 ensures even pixel dimensions (688x376) for yuv420p H.264 encoders
+    fig, ax = plt.subplots(figsize=(8.6, 4.7), dpi=80, facecolor=BG_DARK)
+    try:
+        _draw_static_floor(ax, world_map)
+        n_robots = len(frames[0].robot_xy)
+        circles, carry_rings, labels, trails = _setup_robot_artists(ax, n_robots)
 
-    title_str = title or f"{trace.policy_name}  |  Seed {trace.seed}"
-    ax.set_title(title_str, color=TEXT_PRIMARY, fontsize=12, fontweight="bold", pad=10)
-    hud = ax.text(
-        0.01,
-        -0.13,
-        "",
-        transform=ax.transAxes,
-        color=TEXT_PRIMARY,
-        fontsize=9,
-        fontfamily="monospace",
-        va="top",
-    )
-    plt.tight_layout()
-
-    def _update(i: int):
-        _update_robot_artists(frames, i, circles, carry_rings, labels, trails)
-        fr = frames[i]
-        tot_starv = fr.cp1_starv + fr.cp2_starv
-        rate_part = f"  |  SpikeRate: {fr.spike_rate:.3f}" if trace.mean_spike_rate > 0 else ""
-        hud.set_text(
-            f"t={fr.sim_time:5.1f}s  |  Deliv: {fr.delivered}/{fr.total_items}  |  "
-            f"Starv: {tot_starv:5.1f}s (CP2: {fr.cp2_starv:5.1f}s)  |  "
-            f"DC: {fr.dc_occ}/2  |  Contacts: {fr.collisions}{rate_part}"
+        title_str = title or f"{trace.policy_name}  |  Seed {trace.seed}"
+        ax.set_title(title_str, color=TEXT_PRIMARY, fontsize=12, fontweight="bold", pad=10)
+        hud = ax.text(
+            0.01,
+            -0.13,
+            "",
+            transform=ax.transAxes,
+            color=TEXT_PRIMARY,
+            fontsize=9,
+            fontfamily="monospace",
+            va="top",
         )
-        return [*circles, *carry_rings, *labels, *trails, hud]
+        plt.tight_layout()
 
-    anim = animation.FuncAnimation(fig, _update, frames=len(frames), interval=1000 / fps, blit=False)
-    if save_path:
-        anim.save(save_path, fps=fps, dpi=120)
-    html = _anim_to_html(anim, fps=fps, render_mode=render_mode)
-    plt.close(fig)
-    return html
+        def _update(i: int):
+            _update_robot_artists(frames, i, circles, carry_rings, labels, trails)
+            fr = frames[i]
+            tot_starv = fr.cp1_starv + fr.cp2_starv
+            rate_part = f"  |  SpikeRate: {fr.spike_rate:.3f}" if trace.mean_spike_rate > 0 else ""
+            hud.set_text(
+                f"t={fr.sim_time:5.1f}s  |  Deliv: {fr.delivered}/{fr.total_items}  |  "
+                f"Starv: {tot_starv:5.1f}s (CP2: {fr.cp2_starv:5.1f}s)  |  "
+                f"DC: {fr.dc_occ}/2  |  Contacts: {fr.collisions}{rate_part}"
+            )
+            return [*circles, *carry_rings, *labels, *trails, hud]
+
+        anim = animation.FuncAnimation(fig, _update, frames=len(frames), interval=1000 / fps, blit=False)
+        if save_path:
+            anim.save(save_path, fps=fps, dpi=120)
+        return _anim_to_html(anim, fps=fps, render_mode=render_mode)
+    finally:
+        plt.close(fig)
 
 
 def animate_comparison_html(
@@ -474,54 +484,56 @@ def animate_comparison_html(
     f_r = _downsample_frames(trace_right.frames, stride=stride, max_frames=max_frames)
     n_frames = max(len(f_l), len(f_r))
 
-    fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(13.6, 4.5), dpi=85, facecolor=BG_DARK)
-    _draw_static_floor(ax_l, world_map)
-    _draw_static_floor(ax_r, world_map)
+    # dpi=80 ensures even pixel dimensions (1088x360) for yuv420p H.264 encoders
+    fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(13.6, 4.5), dpi=80, facecolor=BG_DARK)
+    try:
+        _draw_static_floor(ax_l, world_map)
+        _draw_static_floor(ax_r, world_map)
 
-    n_rob = len(f_l[0].robot_xy)
-    art_l = _setup_robot_artists(ax_l, n_rob)
-    art_r = _setup_robot_artists(ax_r, n_rob)
+        n_rob = len(f_l[0].robot_xy)
+        art_l = _setup_robot_artists(ax_l, n_rob)
+        art_r = _setup_robot_artists(ax_r, n_rob)
 
-    ax_l.set_title(
-        f"{trace_left.policy_name}  (Seed {trace_left.seed})",
-        color=ACCENT_CORAL,
-        fontsize=12,
-        fontweight="bold",
-        pad=8,
-    )
-    ax_r.set_title(
-        f"{trace_right.policy_name}  (Seed {trace_right.seed})",
-        color=ACCENT_CYAN,
-        fontsize=12,
-        fontweight="bold",
-        pad=8,
-    )
-
-    hud_l = ax_l.text(0.01, -0.14, "", transform=ax_l.transAxes, color=TEXT_PRIMARY, fontsize=8.5, fontfamily="monospace", va="top")
-    hud_r = ax_r.text(0.01, -0.14, "", transform=ax_r.transAxes, color=TEXT_PRIMARY, fontsize=8.5, fontfamily="monospace", va="top")
-    plt.tight_layout()
-
-    def _update(i: int):
-        _update_robot_artists(f_l, i, *art_l)
-        _update_robot_artists(f_r, i, *art_r)
-        fl = f_l[min(i, len(f_l) - 1)]
-        fr = f_r[min(i, len(f_r) - 1)]
-        hud_l.set_text(
-            f"t={fl.sim_time:5.1f}s | Deliv {fl.delivered}/{fl.total_items} | "
-            f"Starv {fl.cp1_starv + fl.cp2_starv:5.1f}s (CP2 {fl.cp2_starv:5.1f}s) | Col {fl.collisions}"
+        ax_l.set_title(
+            f"{trace_left.policy_name}  (Seed {trace_left.seed})",
+            color=ACCENT_CORAL,
+            fontsize=12,
+            fontweight="bold",
+            pad=8,
         )
-        hud_r.set_text(
-            f"t={fr.sim_time:5.1f}s | Deliv {fr.delivered}/{fr.total_items} | "
-            f"Starv {fr.cp1_starv + fr.cp2_starv:5.1f}s (CP2 {fr.cp2_starv:5.1f}s) | Col {fr.collisions}"
+        ax_r.set_title(
+            f"{trace_right.policy_name}  (Seed {trace_right.seed})",
+            color=ACCENT_CYAN,
+            fontsize=12,
+            fontweight="bold",
+            pad=8,
         )
-        return [hud_l, hud_r]
 
-    anim = animation.FuncAnimation(fig, _update, frames=n_frames, interval=1000 / fps, blit=False)
-    if save_path:
-        anim.save(save_path, fps=fps, dpi=120)
-    html = _anim_to_html(anim, fps=fps, render_mode=render_mode)
-    plt.close(fig)
-    return html
+        hud_l = ax_l.text(0.01, -0.14, "", transform=ax_l.transAxes, color=TEXT_PRIMARY, fontsize=8.5, fontfamily="monospace", va="top")
+        hud_r = ax_r.text(0.01, -0.14, "", transform=ax_r.transAxes, color=TEXT_PRIMARY, fontsize=8.5, fontfamily="monospace", va="top")
+        plt.tight_layout()
+
+        def _update(i: int):
+            _update_robot_artists(f_l, i, *art_l)
+            _update_robot_artists(f_r, i, *art_r)
+            fl = f_l[min(i, len(f_l) - 1)]
+            fr = f_r[min(i, len(f_r) - 1)]
+            hud_l.set_text(
+                f"t={fl.sim_time:5.1f}s | Deliv {fl.delivered}/{fl.total_items} | "
+                f"Starv {fl.cp1_starv + fl.cp2_starv:5.1f}s (CP2 {fl.cp2_starv:5.1f}s) | Col {fl.collisions}"
+            )
+            hud_r.set_text(
+                f"t={fr.sim_time:5.1f}s | Deliv {fr.delivered}/{fr.total_items} | "
+                f"Starv {fr.cp1_starv + fr.cp2_starv:5.1f}s (CP2 {fr.cp2_starv:5.1f}s) | Col {fr.collisions}"
+            )
+            return [hud_l, hud_r]
+
+        anim = animation.FuncAnimation(fig, _update, frames=n_frames, interval=1000 / fps, blit=False)
+        if save_path:
+            anim.save(save_path, fps=fps, dpi=120)
+        return _anim_to_html(anim, fps=fps, render_mode=render_mode)
+    finally:
+        plt.close(fig)
 
 
 def plot_decision_xray(
