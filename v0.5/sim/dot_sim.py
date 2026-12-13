@@ -36,7 +36,9 @@ class SimMetrics:
     delivered: int = 0
     total_items: int = 0
     collisions: int = 0
+    contact_events: int = 0
     near_misses: int = 0
+    wall_blocked_steps: int = 0
     sim_time: float = 0.0
     makespan: Optional[float] = None
     cp1_starvation_s: float = 0.0
@@ -44,7 +46,12 @@ class SimMetrics:
     avg_batch_makespan: Optional[float] = None
     dc_wait_time: float = 0.0
     total_fleet_distance: float = 0.0
+    deadhead_distance: float = 0.0
     max_dc_occupancy: int = 0
+    mid_corridor_traversals: int = 0
+    charge_trips: int = 0
+    total_charge_time: float = 0.0
+    min_soc: float = 1.0
 
     @property
     def delivery_rate(self) -> float:
@@ -74,7 +81,7 @@ class DotWarehouseSim:
         world_map: Optional[WorldMap] = None,
         num_robots: int = 6,
         max_time: float = 300.0,
-        robot_radius: float = 0.20,
+        robot_radius: float = 0.16,
         max_speed: float = 0.55,
         coarseness: float = 0.0,
         interpreter: Optional[CommandInterpreter] = None,
@@ -107,6 +114,7 @@ class DotWarehouseSim:
                 robot_positions=spawn_pts,
                 radius=robot_radius,
                 max_speed=max_speed,
+                arrival_tol=0.14,
                 on_load=self._handle_load,
                 on_unload=self._handle_unload,
             )
@@ -386,10 +394,7 @@ class DotWarehouseSim:
         self.sim_time = self.controller.sim_time
 
         batches_now = sum(1 for b in self.batch_queue.batches if b.is_completed)
-        # Deadhead approximation: distance traveled by unloaded robots
-        states = self.interpreter.get_states()
-        unloaded_frac = sum(1 for st in states.values() if st.carrying is None) / max(1, self.num_robots)
-        deadhead_m = float(step_metrics["distance_traveled"]) * unloaded_frac
+        deadhead_m = float(step_metrics.get("deadhead_distance", 0.0))
 
         step_metrics["cp1_starv_dt"] = cp1_acc
         step_metrics["cp2_starv_dt"] = cp2_acc
@@ -401,16 +406,11 @@ class DotWarehouseSim:
         return elapsed, events, step_metrics
 
     def get_metrics(self) -> SimMetrics:
-        collisions = (
-            self.interpreter.total_collisions
-            if isinstance(self.interpreter, DotInterpreter)
-            else 0
-        )
-        near_misses = (
-            self.interpreter.total_near_misses
-            if isinstance(self.interpreter, DotInterpreter)
-            else 0
-        )
+        is_dot = isinstance(self.interpreter, DotInterpreter)
+        collisions = self.interpreter.total_collisions if is_dot else 0
+        contact_events = self.interpreter.total_contact_events if is_dot else 0
+        near_misses = self.interpreter.total_near_misses if is_dot else 0
+        wall_blocked_steps = self.interpreter.total_blocked_steps if is_dot else 0
         makespan = self.sim_time if self.batch_queue.is_all_completed else None
         completed_times = [
             b.completed_time for b in self.batch_queue.batches if b.completed_time is not None
@@ -424,7 +424,9 @@ class DotWarehouseSim:
             delivered=self.delivered_count,
             total_items=self.total_items,
             collisions=collisions,
+            contact_events=contact_events,
             near_misses=near_misses,
+            wall_blocked_steps=wall_blocked_steps,
             sim_time=self.sim_time,
             makespan=makespan,
             cp1_starvation_s=self.cp1_starvation_s,
@@ -432,5 +434,10 @@ class DotWarehouseSim:
             avg_batch_makespan=avg_batch_ms,
             dc_wait_time=self.controller.total_dc_wait_time,
             total_fleet_distance=self.controller.total_distance_traveled,
+            deadhead_distance=self.controller.total_deadhead_distance,
             max_dc_occupancy=self.controller.max_dc_occupancy,
+            mid_corridor_traversals=self.controller.mid_corridor_traversals,
+            charge_trips=self.controller.total_charge_trips,
+            total_charge_time=self.controller.total_charge_time,
+            min_soc=self.controller.min_soc_seen,
         )

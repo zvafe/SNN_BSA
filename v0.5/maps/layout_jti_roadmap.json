@@ -2,7 +2,7 @@
   "nodes": {
     "dc_west": {
       "pos": [
-        5.1,
+        5.75,
         0.75
       ],
       "type": "waypoint",
@@ -11,7 +11,7 @@
     },
     "dc_east": {
       "pos": [
-        5.65,
+        6.95,
         0.75
       ],
       "type": "waypoint",
@@ -20,8 +20,8 @@
     },
     "dc_w_wb": {
       "pos": [
-        5.1,
-        1.25
+        5.75,
+        1.3
       ],
       "type": "waypoint",
       "material": null,
@@ -29,8 +29,8 @@
     },
     "dc_e_wb": {
       "pos": [
-        5.65,
-        1.25
+        6.95,
+        1.3
       ],
       "type": "waypoint",
       "material": null,
@@ -38,7 +38,7 @@
     },
     "p_ne": {
       "pos": [
-        5.1,
+        5.75,
         3.75
       ],
       "type": "waypoint",
@@ -47,7 +47,7 @@
     },
     "p_n_cp2": {
       "pos": [
-        4.3,
+        4.625,
         3.75
       ],
       "type": "waypoint",
@@ -56,7 +56,7 @@
     },
     "p_n_mid": {
       "pos": [
-        3.3,
+        3.5,
         3.75
       ],
       "type": "waypoint",
@@ -92,7 +92,7 @@
     },
     "p_s_mid": {
       "pos": [
-        3.3,
+        3.5,
         0.9
       ],
       "type": "waypoint",
@@ -110,7 +110,7 @@
     },
     "cp2_in": {
       "pos": [
-        4.3,
+        4.625,
         3.4
       ],
       "type": "intake",
@@ -128,8 +128,8 @@
     },
     "wh_s_w": {
       "pos": [
-        5.65,
-        2.6
+        6.95,
+        2.65
       ],
       "type": "waypoint",
       "material": null,
@@ -137,8 +137,8 @@
     },
     "wh_s_1": {
       "pos": [
-        6.2,
-        2.6
+        8.1,
+        2.65
       ],
       "type": "waypoint",
       "material": null,
@@ -146,8 +146,8 @@
     },
     "wh_s_2": {
       "pos": [
-        7.2,
-        2.6
+        9.1,
+        2.65
       ],
       "type": "waypoint",
       "material": null,
@@ -155,8 +155,8 @@
     },
     "wh_s_3": {
       "pos": [
-        8.2,
-        2.6
+        10.1,
+        2.65
       ],
       "type": "waypoint",
       "material": null,
@@ -164,8 +164,8 @@
     },
     "wh_s_4": {
       "pos": [
-        9.2,
-        2.6
+        11.1,
+        2.65
       ],
       "type": "waypoint",
       "material": null,
@@ -173,8 +173,8 @@
     },
     "wh_s_e": {
       "pos": [
-        10.05,
-        2.6
+        12.1,
+        2.65
       ],
       "type": "waypoint",
       "material": null,
@@ -182,7 +182,7 @@
     },
     "bay_va_1": {
       "pos": [
-        6.2,
+        8.1,
         4.3
       ],
       "type": "bay",
@@ -191,7 +191,7 @@
     },
     "bay_va_2": {
       "pos": [
-        7.2,
+        9.1,
         4.3
       ],
       "type": "bay",
@@ -200,7 +200,7 @@
     },
     "bay_bur_1": {
       "pos": [
-        8.2,
+        10.1,
         4.3
       ],
       "type": "bay",
@@ -209,7 +209,7 @@
     },
     "bay_ori_1": {
       "pos": [
-        9.2,
+        11.1,
         4.3
       ],
       "type": "bay",
@@ -218,8 +218,8 @@
     },
     "bay_et_1": {
       "pos": [
-        6.2,
-        1.6
+        8.1,
+        1.65
       ],
       "type": "bay",
       "material": "et",
@@ -227,8 +227,8 @@
     },
     "bay_et_2": {
       "pos": [
-        7.2,
-        1.6
+        9.1,
+        1.65
       ],
       "type": "bay",
       "material": "et",
@@ -236,8 +236,8 @@
     },
     "bay_cres_1": {
       "pos": [
-        8.2,
-        1.6
+        10.1,
+        1.65
       ],
       "type": "bay",
       "material": "cres",
@@ -245,8 +245,8 @@
     },
     "bay_cres_2": {
       "pos": [
-        9.2,
-        1.6
+        11.1,
+        1.65
       ],
       "type": "bay",
       "material": "cres",
@@ -254,8 +254,8 @@
     },
     "wh_dock_0": {
       "pos": [
-        6.2,
-        0.8
+        8.1,
+        0.85
       ],
       "type": "waypoint",
       "material": null,
@@ -263,8 +263,8 @@
     },
     "wh_dock_1": {
       "pos": [
-        6.8,
-        0.8
+        8.7,
+        0.85
       ],
       "type": "waypoint",
       "material": null,
@@ -272,8 +272,8 @@
     },
     "wh_dock_2": {
       "pos": [
-        7.4,
-        0.8
+        9.3,
+        0.85
       ],
       "type": "waypoint",
       "material": null,
@@ -281,8 +281,8 @@
     },
     "wh_dock_3": {
       "pos": [
-        8.0,
-        0.8
+        9.9,
+        0.85
       ],
       "type": "waypoint",
       "material": null,
@@ -290,8 +290,8 @@
     },
     "wh_dock_4": {
       "pos": [
-        8.6,
-        0.8
+        10.5,
+        0.85
       ],
       "type": "waypoint",
       "material": null,
@@ -299,8 +299,8 @@
     },
     "wh_dock_5": {
       "pos": [
-        9.2,
-        0.8
+        11.1,
+        0.85
       ],
       "type": "waypoint",
       "material": null,
@@ -308,8 +308,8 @@
     },
     "wh_se": {
       "pos": [
-        10.05,
-        0.8
+        12.1,
+        0.85
       ],
       "type": "waypoint",
       "material": null,
@@ -317,8 +317,8 @@
     },
     "dock_0": {
       "pos": [
-        6.2,
-        0.5
+        8.1,
+        0.45
       ],
       "type": "dock",
       "material": null,
@@ -326,8 +326,8 @@
     },
     "dock_1": {
       "pos": [
-        6.8,
-        0.5
+        8.7,
+        0.45
       ],
       "type": "dock",
       "material": null,
@@ -335,8 +335,8 @@
     },
     "dock_2": {
       "pos": [
-        7.4,
-        0.5
+        9.3,
+        0.45
       ],
       "type": "dock",
       "material": null,
@@ -344,8 +344,8 @@
     },
     "dock_3": {
       "pos": [
-        8.0,
-        0.5
+        9.9,
+        0.45
       ],
       "type": "dock",
       "material": null,
@@ -353,8 +353,8 @@
     },
     "dock_4": {
       "pos": [
-        8.6,
-        0.5
+        10.5,
+        0.45
       ],
       "type": "dock",
       "material": null,
@@ -362,8 +362,8 @@
     },
     "dock_5": {
       "pos": [
-        9.2,
-        0.5
+        11.1,
+        0.45
       ],
       "type": "dock",
       "material": null,
@@ -418,6 +418,10 @@
     [
       "p_s_mid",
       "dc_west"
+    ],
+    [
+      "p_n_mid",
+      "p_s_mid"
     ],
     [
       "p_s_mid",

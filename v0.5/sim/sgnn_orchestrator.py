@@ -406,12 +406,16 @@ class SGNNOrchestratorNet(nn.Module):
         beta: float = 0.85,
         tau_mem: float = 5.0,
         target_spike_rate: float = 0.15,
+        persistence_mode: str = "ct_decay",
     ):
         super().__init__()
+        if persistence_mode not in ("ct_decay", "reset", "no_decay"):
+            raise ValueError(f"Unknown persistence_mode: {persistence_mode}")
         self.hidden_dim = hidden_dim
         self.num_substeps = num_substeps
         self.tau_mem = tau_mem
         self.target_spike_rate = target_spike_rate
+        self.persistence_mode = persistence_mode
 
         # Node encoders
         self.enc_robot = nn.Linear(8, hidden_dim)
@@ -488,23 +492,32 @@ class SGNNOrchestratorNet(nn.Module):
         dev = enc_x["robot"].device
 
         # Continuous-time decay on persistent fixed-node membranes
-        if isinstance(dt_k, torch.Tensor):
-            decay = torch.exp(-torch.clamp(dt_k, min=0.0) / self.tau_mem)
-        else:
-            decay = math.exp(-max(0.0, float(dt_k)) / self.tau_mem)
-        if self.mem1_robot is None or self.mem1_robot.size(0) != n_r:
+        if self.persistence_mode == "reset":
             m1_r = torch.zeros(n_r, self.hidden_dim, device=dev)
             m2_r = torch.zeros(n_r, self.hidden_dim, device=dev)
-        else:
-            m1_r = self.mem1_robot * decay
-            m2_r = self.mem2_robot * decay
-
-        if self.mem1_station is None or self.mem1_station.size(0) != n_s:
             m1_s = torch.zeros(n_s, self.hidden_dim, device=dev)
             m2_s = torch.zeros(n_s, self.hidden_dim, device=dev)
         else:
-            m1_s = self.mem1_station * decay
-            m2_s = self.mem2_station * decay
+            if self.persistence_mode == "no_decay":
+                decay: float | torch.Tensor = 1.0
+            elif isinstance(dt_k, torch.Tensor):
+                decay = torch.exp(-torch.clamp(dt_k, min=0.0) / self.tau_mem)
+            else:
+                decay = math.exp(-max(0.0, float(dt_k)) / self.tau_mem)
+
+            if self.mem1_robot is None or self.mem1_robot.size(0) != n_r:
+                m1_r = torch.zeros(n_r, self.hidden_dim, device=dev)
+                m2_r = torch.zeros(n_r, self.hidden_dim, device=dev)
+            else:
+                m1_r = self.mem1_robot * decay
+                m2_r = self.mem2_robot * decay
+
+            if self.mem1_station is None or self.mem1_station.size(0) != n_s:
+                m1_s = torch.zeros(n_s, self.hidden_dim, device=dev)
+                m2_s = torch.zeros(n_s, self.hidden_dim, device=dev)
+            else:
+                m1_s = self.mem1_station * decay
+                m2_s = self.mem2_station * decay
 
         # Ephemeral task & roadmap membranes ALWAYS start at zero
         m1_t = torch.zeros(n_t, self.hidden_dim, device=dev)

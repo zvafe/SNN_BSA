@@ -282,6 +282,17 @@ class WorldMap:
         margin: float = 0.08,
         prefer_waypoint: bool = True,
     ) -> Optional[str]:
+        # If pos is right on a known roadmap node (including bays, intakes, docks),
+        # snap directly to that node so Dijkstra follows its true spur junction edge.
+        best_exact: Optional[Tuple[float, str]] = None
+        for nid, data in self.nodes.items():
+            npos = (float(data["pos"][0]), float(data["pos"][1]))
+            d = math.hypot(npos[0] - pos[0], npos[1] - pos[1])
+            if d <= 0.15 and (best_exact is None or d < best_exact[0]):
+                best_exact = (d, nid)
+        if best_exact is not None:
+            return best_exact[1]
+
         candidates: List[Tuple[float, str]] = []
         for nid, data in self.nodes.items():
             if prefer_waypoint and data.get("spur", False):
@@ -363,12 +374,20 @@ class WorldMap:
         margin: float = 0.08,
     ) -> List[Tuple[float, float]]:
         """Plan a collision-free waypoint path from start_pos to goal_pos."""
-        direct_dist = math.hypot(goal_pos[0] - start_pos[0], goal_pos[1] - start_pos[1])
-        if direct_dist <= 1.2 and self.is_segment_free(start_pos, goal_pos, margin=margin):
-            return [goal_pos]
-
         start_node = self._nearest_node(start_pos, require_los=True, margin=margin)
         goal_node = self._nearest_node(goal_pos, require_los=True, margin=margin)
+
+        direct_dist = math.hypot(goal_pos[0] - start_pos[0], goal_pos[1] - start_pos[1])
+        direct_allowed = (
+            start_node == goal_node
+            or (
+                start_node is not None
+                and goal_node is not None
+                and any(v == goal_node for v, _ in self.adj.get(start_node, []))
+            )
+        )
+        if direct_allowed and direct_dist <= 1.2 and self.is_segment_free(start_pos, goal_pos, margin=margin):
+            return [goal_pos]
 
         if start_node and goal_node:
             node_path = self._dijkstra_nodes(start_node, goal_node)

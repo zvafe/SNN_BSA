@@ -59,16 +59,42 @@ def test_six_robots_back_to_back_cp1_cp2_zero_collisions_zero_deadlocks() -> Non
     assert delivered == len(tasks)
     assert total_collisions == 0
     assert ctrl.max_dc_occupancy <= 2
+    assert ctrl.mid_corridor_traversals > 0
+    assert ctrl.interpreter.total_blocked_steps == 0
+
+
+def test_bidirectional_middle_corridor_no_deadlock_or_collision() -> None:
+    """Two robots passing in opposite directions through CP1-CP2 corridor use dual lanes cleanly."""
+    wm = WorldMap()
+    p_n = wm.get_node_pos("p_n_mid")
+    p_s = wm.get_node_pos("p_s_mid")
+    spawn_pts = [
+        (p_n[0] + 0.50, p_n[1]),  # robot 0 heading south through middle corridor to dock_0
+        (p_s[0] - 0.50, p_s[1]),  # robot 1 heading north through middle corridor to kitchen_k
+    ]
+    interp = DotInterpreter(world_map=wm, robot_positions=spawn_pts)
+    ctrl = RobotController(world_map=wm, interpreter=interp)
+
+    assert ctrl.charge(0, "dock_0")
+    assert ctrl.assign_task(1, "item_k", "kitchen_k", "cp1_start")
+
+    for _ in range(300):
+        ctrl.step(dt=0.1)
+
+    assert ctrl.mid_corridor_traversals >= 2
+    assert interp.total_collisions == 0
+    assert interp.total_blocked_steps == 0
 
 
 def test_dc_capacity_lock_enforced_and_wait_time_recorded() -> None:
     wm = WorldMap()
-    # Place 4 robots just outside DC (eastbound & westbound) contending for DC simultaneously
+    # Place 4 robots just outside widened DC (eastbound & westbound) contending simultaneously
+    wh_s_w = wm.get_node_pos("wh_s_w")
     spawn_pts = [
-        (3.30, 0.90),  # robot 0 eastbound -> dc_west
-        (2.60, 0.90),  # robot 1 eastbound -> dc_west
-        (5.65, 1.85),  # robot 2 westbound -> dc_e_wb
-        (5.65, 2.55),  # robot 3 westbound -> dc_e_wb
+        (3.50, 0.90),                    # robot 0 eastbound -> dc_west
+        (2.80, 0.90),                    # robot 1 eastbound -> dc_west
+        (wh_s_w[0], 1.95),               # robot 2 westbound -> dc_e_wb
+        (wh_s_w[0], wh_s_w[1]),          # robot 3 westbound -> dc_e_wb
     ]
     interp = DotInterpreter(world_map=wm, robot_positions=spawn_pts)
     ctrl = RobotController(world_map=wm, interpreter=interp, dc_capacity=2)
@@ -90,6 +116,7 @@ def test_dc_capacity_lock_enforced_and_wait_time_recorded() -> None:
     assert max_dc_occ <= 2
     assert total_dc_wait > 0.0
     assert total_collisions == 0
+    assert interp.total_blocked_steps == 0
 
 
 def test_battery_discharge_low_battery_override_and_recharge() -> None:

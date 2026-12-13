@@ -1,0 +1,38 @@
+{
+  "run_id": "scss_upb_ac_final",
+  "timestamp": "2026-12-13T14:31:45.037256",
+  "device": "cpu",
+  "gpu_name": "CPU",
+  "map_size_m": [
+    12.6,
+    5.0
+  ],
+  "robot_radius_m": 0.16,
+  "train_seeds": [
+    42,
+    101,
+    202,
+    303,
+    404
+  ],
+  "ablation_seeds": [
+    42,
+    101,
+    202
+  ],
+  "bc_episodes": 60,
+  "bc_epochs": 4,
+  "ppo_updates": 4,
+  "val_seeds": [
+    8001,
+    8010
+  ],
+  "test_seeds": [
+    9001,
+    9030
+  ],
+  "ood_seeds": [
+    9101,
+    9115
+  ]
+}

@@ -686,13 +686,19 @@ class TestWindowV2:
     def _on_canvas_configure(self, _event: tk.Event) -> None:
         self._draw(force_static=True)
 
-    def _w2c(self, x: float, y: float) -> Tuple[float, float]:
+    def _px_per_m(self) -> float:
         pad = 28.0
         cw = max(120, self.canvas.winfo_width() or self.canvas_w) - 2 * pad
         ch = max(120, self.canvas.winfo_height() or self.canvas_h) - 2 * pad
         sx = cw / self.world_map.width_m
         sy = ch / self.world_map.height_m
-        scale = min(sx, sy) * (self.map_scale_pct / 100.0)
+        return min(sx, sy) * (self.map_scale_pct / 100.0)
+
+    def _w2c(self, x: float, y: float) -> Tuple[float, float]:
+        pad = 28.0
+        cw = max(120, self.canvas.winfo_width() or self.canvas_w) - 2 * pad
+        ch = max(120, self.canvas.winfo_height() or self.canvas_h) - 2 * pad
+        scale = self._px_per_m()
         ox = (cw - self.world_map.width_m * scale) * 0.5 + pad
         oy = (ch - self.world_map.height_m * scale) * 0.5 + pad
         return ox + x * scale, oy + (self.world_map.height_m - y) * scale
@@ -717,6 +723,20 @@ class TestWindowV2:
             _, cy = self._w2c(0.0, gy)
             self.canvas.create_line(x0, cy, x1, cy, fill=T.GRID_LINE, width=1, tags="static")
             gy += 2.0
+
+        # Highlight Delivery Corridor (DC) zone
+        ctrl = getattr(self.sim, "controller", None)
+        if ctrl is not None:
+            dc_x0, dc_y0 = self._w2c(ctrl.dc_x_min, ctrl.dc_y_max)
+            dc_x1, dc_y1 = self._w2c(ctrl.dc_x_max, ctrl.dc_y_min)
+            self.canvas.create_rectangle(
+                dc_x0, dc_y0, dc_x1, dc_y1,
+                fill=T.blend_hex(T.BG_CANVAS, T.ACCENT_AMBER, 0.14),
+                outline=T.ACCENT_AMBER,
+                dash=(4, 3),
+                width=1.5,
+                tags="static",
+            )
 
         # Arena boundary
         self.canvas.create_rectangle(
@@ -799,19 +819,22 @@ class TestWindowV2:
                         fill=color, outline=T.TEXT_PRIMARY, width=1, tags="dynamic"
                     )
 
-            # Robot circle with subtle outer glow ring
+            # Robot circle with subtle outer glow ring (scaled to true metric robot_radius)
             rx, ry = self._w2c(st.x, st.y)
-            r_px = max(5, int(round(14 * (self.robot_scale_pct / 100.0))))
+            r_px = max(
+                5,
+                int(round(self.sim.robot_radius * self._px_per_m() * (self.robot_scale_pct / 100.0))),
+            )
             glow_col = T.blend_hex(T.BG_CANVAS, color, 0.35)
             self.canvas.create_oval(
-                rx - r_px - 4, ry - r_px - 4, rx + r_px + 4, ry + r_px + 4,
-                outline=glow_col, width=3, tags="dynamic"
+                rx - r_px - 3, ry - r_px - 3, rx + r_px + 3, ry + r_px + 3,
+                outline=glow_col, width=2.5, tags="dynamic"
             )
             self.canvas.create_oval(
                 rx - r_px, ry - r_px, rx + r_px, ry + r_px,
                 fill=color,
                 outline=T.ACCENT_AMBER if st.carrying else T.TEXT_PRIMARY,
-                width=2.2,
+                width=2.0,
                 tags="dynamic",
             )
             lbl = f"R{rid}" + ("*" if st.carrying else "")
@@ -819,7 +842,7 @@ class TestWindowV2:
                 rx, ry,
                 text=lbl,
                 fill="#FFFFFF",
-                font=T.font_mono(9, "bold"),
+                font=T.font_mono(8, "bold"),
                 tags="dynamic",
             )
 

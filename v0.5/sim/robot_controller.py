@@ -23,11 +23,11 @@ if TYPE_CHECKING:
     from .dot_sim import DotWarehouseSim
 
 
-# Delivery Corridor (DC) bounding box in meters (x in [4.85, 5.85], y in [0.50, 1.50])
-DC_X_MIN = 4.85
-DC_X_MAX = 5.85
-DC_Y_MIN = 0.50
-DC_Y_MAX = 1.50
+# Default Delivery Corridor (DC) fallback bounds in meters (derived dynamically from map nodes)
+DC_X_MIN = 5.45
+DC_X_MAX = 7.25
+DC_Y_MIN = 0.45
+DC_Y_MAX = 1.65
 
 # Junction node -> spur nodes mapping for JTI Pipera layout
 SPUR_JUNCTIONS: Dict[str, str] = {
@@ -89,8 +89,8 @@ class RobotController:
         charge_rate_per_s: float = 0.08,
         low_battery_soc: float = 0.15,
         charge_target_soc: float = 1.0,
-        headway_dist: float = 0.62,
-        arrival_tol: float = 0.18,
+        headway_dist: float = 0.50,
+        arrival_tol: float = 0.14,
     ):
         self.world_map = world_map
         self.interpreter = interpreter
@@ -120,17 +120,59 @@ class RobotController:
         self._intake_nodes: Set[str] = set(self.world_map.get_delivery_stations().keys())
         self._spur_nodes: Set[str] = self._bay_nodes | self._intake_nodes | set(self._dock_nodes)
 
-        # Coordinate -> node_id lookup for main-lane bypass adjustments
-        self._dock_aisle_xs: Set[float] = {
-            round(self.world_map.get_node_pos(f"wh_dock_{i}")[0], 2)
-            for i in range(len(self._dock_nodes))
-            if f"wh_dock_{i}" in self.world_map.nodes
-        }
+        # Derive Delivery Corridor (DC) bounds dynamically from roadmap dc_* nodes
+        dc_pts = [
+            self.world_map.get_node_pos(nid)
+            for nid in self.world_map.nodes
+            if nid.startswith("dc_")
+        ]
+        if dc_pts:
+            self.dc_x_min = min(p[0] for p in dc_pts) - 0.30
+            self.dc_x_max = max(p[0] for p in dc_pts) + 0.30
+            self.dc_y_min = min(p[1] for p in dc_pts) - 0.30
+            self.dc_y_max = max(p[1] for p in dc_pts) + 0.35
+        else:
+            self.dc_x_min, self.dc_x_max = DC_X_MIN, DC_X_MAX
+            self.dc_y_min, self.dc_y_max = DC_Y_MIN, DC_Y_MAX
+
+        # Derive middle corridor (CP1-CP2) and dock aisle geometry from roadmap nodes
+        if "p_n_mid" in self.world_map.nodes and "p_s_mid" in self.world_map.nodes:
+            self._p_n_mid: Optional[Tuple[float, float]] = self.world_map.get_node_pos("p_n_mid")
+            self._p_s_mid: Optional[Tuple[float, float]] = self.world_map.get_node_pos("p_s_mid")
+            self._mid_x: float = 0.5 * (self._p_n_mid[0] + self._p_s_mid[0])
+            self._mid_y_center: float = 0.5 * (self._p_n_mid[1] + self._p_s_mid[1])
+        else:
+            self._p_n_mid = None
+            self._p_s_mid = None
+            self._mid_x = 3.50
+            self._mid_y_center = 2.30
+
+        self._p_n_cp2: Optional[Tuple[float, float]] = (
+            self.world_map.get_node_pos("p_n_cp2") if "p_n_cp2" in self.world_map.nodes else None
+        )
+        self._p_w_cp1: Optional[Tuple[float, float]] = (
+            self.world_map.get_node_pos("p_w_cp1") if "p_w_cp1" in self.world_map.nodes else None
+        )
+        self._dock_aisle_y: float = (
+            self.world_map.get_node_pos("wh_dock_0")[1]
+            if "wh_dock_0" in self.world_map.nodes
+            else 0.85
+        )
+        self._dock_park_y: float = (
+            self.world_map.get_node_pos("dock_0")[1]
+            if "dock_0" in self.world_map.nodes
+            else 0.45
+        )
 
         # Cumulative metrics
         self.total_dc_wait_time: float = 0.0
         self.total_distance_traveled: float = 0.0
+        self.total_deadhead_distance: float = 0.0
         self.max_dc_occupancy: int = 0
+        self.mid_corridor_traversals: int = 0
+        self.total_charge_trips: int = 0
+        self.total_charge_time: float = 0.0
+        self.min_soc_seen: float = 1.0
 
     def reset(self, initial_soc: float = 1.0) -> None:
         """Reset controller FSM, battery states, and traffic locks."""
@@ -144,7 +186,12 @@ class RobotController:
         self._saved_queues = {rid: [] for rid in range(self.num_robots)}
         self.total_dc_wait_time = 0.0
         self.total_distance_traveled = 0.0
+        self.total_deadhead_distance = 0.0
         self.max_dc_occupancy = 0
+        self.mid_corridor_traversals = 0
+        self.total_charge_trips = 0
+        self.total_charge_time = 0.0
+        self.min_soc_seen = initial_soc
 
     def get_control_state(self, robot_id: int) -> RobotControlState:
         return self._ctrl[robot_id]
@@ -251,8 +298,7 @@ class RobotController:
             return False
 
         dock_pos = self.world_map.get_node_pos(chosen_dock)
-        # Park slightly deeper in dock (y=0.45) to give 0.45m clearance from wh_dock_* (y=0.90)
-        park_pos = (dock_pos[0], max(0.45, dock_pos[1] - 0.05))
+        park_pos = (dock_pos[0], max(0.35, min(dock_pos[1], self._dock_park_y)))
         pts = self._plan_leg((st.x, st.y), dock_pos, target_node=chosen_dock)
 
         commands: List[WaypointCommand] = []
@@ -269,6 +315,8 @@ class RobotController:
         )
 
         self.interpreter.push_commands(robot_id, commands, replace=True)
+        if ctrl.fsm_state != "MOVING_TO_DOCK":
+            self.total_charge_trips += 1
         ctrl.fsm_state = "MOVING_TO_DOCK"
         ctrl.target_dock = chosen_dock
         ctrl.assigned_item_uid = None
@@ -297,34 +345,68 @@ class RobotController:
         goal_pos: Tuple[float, float],
         target_node: Optional[str] = None,
     ) -> List[Tuple[float, float]]:
-        """Plan roadmap path and apply lateral bypass offsets past tight spurs."""
+        """Plan roadmap path with dual-lane middle corridor and spur bypass offsets."""
         raw_pts = self.world_map.plan_path(start_pos, goal_pos)
         adjusted: List[Tuple[float, float]] = []
-        starting_in_dock = start_pos[1] < 0.72 and any(
-            abs(start_pos[0] - self.world_map.get_node_pos(d)[0]) < 0.30 for d in self._dock_nodes
-        )
-        added_dock_align = False
+        prev_raw: Optional[Tuple[float, float]] = None
+
         for idx, (px, py) in enumerate(raw_pts):
             is_last = idx == len(raw_pts) - 1
-            # Keep wh_dock_0..5 at y=0.90 so docked robots (y<=0.50) are cleared by >=0.40m
-            # and south rack dividers (y>=1.10) are cleared by 0.20m.
-            if abs(py - 0.80) < 1e-3 and round(px, 2) in self._dock_aisle_xs:
-                exit_y = 0.93 if (starting_in_dock and not added_dock_align and round(px, 2) not in (6.80, 8.60)) else 0.90
-                adjusted.append((px, exit_y))
-                if starting_in_dock and not added_dock_align and not is_last:
-                    adjusted.append((px + 0.25, 0.90))
-                    added_dock_align = True
+
+            # Dual-lane lateral separation in bidirectional CP1-CP2 middle corridor
+            if prev_raw is not None and self._p_n_mid is not None and self._p_s_mid is not None:
+                nmx, nmy = self._p_n_mid
+                smx, smy = self._p_s_mid
+                # Southbound: p_n_mid -> p_s_mid uses west sub-lane (mid_x - 0.22)
+                if (
+                    abs(prev_raw[0] - nmx) < 1e-3
+                    and abs(prev_raw[1] - nmy) < 1e-3
+                    and abs(px - smx) < 1e-3
+                    and abs(py - smy) < 1e-3
+                ):
+                    adjusted.append((self._mid_x - 0.22, nmy - 0.25))
+                    adjusted.append((self._mid_x - 0.22, smy + 0.25))
+                # Northbound: p_s_mid -> p_n_mid uses east sub-lane (mid_x + 0.22)
+                elif (
+                    abs(prev_raw[0] - smx) < 1e-3
+                    and abs(prev_raw[1] - smy) < 1e-3
+                    and abs(px - nmx) < 1e-3
+                    and abs(py - nmy) < 1e-3
+                ):
+                    adjusted.append((self._mid_x + 0.22, smy + 0.25))
+                    adjusted.append((self._mid_x + 0.22, nmy - 0.25))
+
+            # Shift past p_n_cp2 slightly north ONLY when passing through from east (not entering/exiting cp2_in)
+            if (
+                not is_last
+                and self._p_n_cp2 is not None
+                and prev_raw is not None
+                and prev_raw[0] > px + 0.1
+                and abs(px - self._p_n_cp2[0]) < 1e-3
+                and abs(py - self._p_n_cp2[1]) < 1e-3
+                and target_node != "cp2_in"
+            ):
+                adjusted.append((px + 0.40, py + 0.30))
+                adjusted.append((px, py + 0.30))
+                prev_raw = (px, py)
                 continue
-            # Shift p_n_cp2 (4.3, 3.7) to (4.75, 4.05) -> (4.3, 4.05) when not entering/exiting cp2_in
-            if not is_last and abs(px - 4.30) < 1e-3 and abs(py - 3.70) < 1e-3 and target_node != "cp2_in":
-                adjusted.append((4.75, 4.05))
-                adjusted.append((4.30, 4.05))
+
+            # Shift past p_w_cp1 slightly west ONLY when passing through from north (not entering/exiting cp1_start)
+            if (
+                not is_last
+                and self._p_w_cp1 is not None
+                and prev_raw is not None
+                and prev_raw[1] > py + 0.1
+                and abs(px - self._p_w_cp1[0]) < 1e-3
+                and abs(py - self._p_w_cp1[1]) < 1e-3
+                and target_node != "cp1_start"
+            ):
+                adjusted.append((max(0.28, px - 0.25), py))
+                prev_raw = (px, py)
                 continue
-            # Shift p_w_cp1 (0.6, 2.3) to (0.35, 2.3) when not entering/exiting cp1_start
-            if not is_last and abs(px - 0.60) < 1e-3 and abs(py - 2.30) < 1e-3 and target_node != "cp1_start":
-                adjusted.append((0.35, 2.30))
-                continue
+
             adjusted.append((px, py))
+            prev_raw = (px, py)
         return adjusted
 
     def _find_nearest_free_dock(self, robot_id: int, pos: Tuple[float, float]) -> Optional[str]:
@@ -355,9 +437,8 @@ class RobotController:
     # ------------------------------------------------------------------
     # Spatial Zone & Spur Lock Helpers
     # ------------------------------------------------------------------
-    @staticmethod
-    def _is_in_dc(x: float, y: float) -> bool:
-        return DC_X_MIN <= x <= DC_X_MAX and DC_Y_MIN <= y <= DC_Y_MAX
+    def _is_in_dc(self, x: float, y: float) -> bool:
+        return self.dc_x_min <= x <= self.dc_x_max and self.dc_y_min <= y <= self.dc_y_max
 
     def _get_physical_spur(self, st: RobotState) -> Optional[str]:
         """Return the spur node ID if the robot is physically inside that spur."""
@@ -367,15 +448,19 @@ class RobotController:
             if abs(x - bx) < 0.35:
                 if by > 3.0 and y > 2.95:
                     return nid
-                if by < 2.0 and 1.30 < y < 2.25:
+                if by < 2.0 and 1.25 < y < 2.25:
                     return nid
-        if 0.55 < x < 1.15 and 1.90 < y < 2.70 and "cp1_start" in self._intake_nodes:
-            return "cp1_start"
-        if 3.90 < x < 4.70 and 3.00 < y < 3.62 and "cp2_in" in self._intake_nodes:
-            return "cp2_in"
+        if "cp1_start" in self._intake_nodes:
+            c1x, c1y = self.world_map.get_node_pos("cp1_start")
+            if (c1x - 0.18) < x < (c1x + 0.35) and abs(y - c1y) < 0.35:
+                return "cp1_start"
+        if "cp2_in" in self._intake_nodes:
+            c2x, c2y = self.world_map.get_node_pos("cp2_in")
+            if abs(x - c2x) < 0.35 and (c2y - 0.35) < y < (c2y + 0.22):
+                return "cp2_in"
         for dock_id in self._dock_nodes:
             dx, dy = self.world_map.get_node_pos(dock_id)
-            if abs(x - dx) < 0.30 and y < 0.72:
+            if abs(x - dx) < 0.26 and y < dy + 0.24:
                 return dock_id
         return None
 
@@ -442,11 +527,19 @@ class RobotController:
             hold_for_spur = False
             hold_for_headway = False
 
-            # 1. DC Capacity Lock (max_robots = 2 in [4.85, 5.85] x [0.50, 1.50])
+            # 1. DC Capacity Lock (max_robots = dc_capacity inside derived DC bounds)
             if rid not in dc_occupants:
                 next_in_dc = self._is_in_dc(cmd.x, cmd.y)
-                approaching_eb = next_in_dc and st.x < DC_X_MIN and st.x >= DC_X_MIN - 0.45 and st.y < 1.10
-                approaching_wb = next_in_dc and st.y > DC_Y_MAX and st.y <= DC_Y_MAX + 0.45 and st.x > 5.00
+                approaching_eb = (
+                    next_in_dc
+                    and self.dc_x_min - 0.45 <= st.x < self.dc_x_min
+                    and st.y < 1.15
+                )
+                approaching_wb = (
+                    next_in_dc
+                    and self.dc_y_max < st.y <= self.dc_y_max + 0.45
+                    and st.x > self.dc_x_min + 0.50
+                )
                 if approaching_eb or approaching_wb:
                     if dc_reserved >= self.dc_capacity:
                         hold_for_dc = True
@@ -471,7 +564,7 @@ class RobotController:
                     junc_id = SPUR_JUNCTIONS.get(target_spur)
                     if junc_id is not None:
                         jx, jy = self.world_map.get_node_pos(junc_id)
-                        if math.hypot(st.x - jx, st.y - jy) <= 0.75:
+                        if math.hypot(st.x - jx, st.y - jy) <= 0.65:
                             hold_for_spur = True
 
             # 2b. Exiting a spur: yield if another main-lane robot is occupying/crossing the junction
@@ -487,11 +580,11 @@ class RobotController:
                             continue
                         if self._get_target_spur(other_id, active_queues[other_id]) == phys_spur:
                             continue
-                        if math.hypot(ost.x - jx, ost.y - jy) < 0.65:
+                        if math.hypot(ost.x - jx, ost.y - jy) < 0.55:
                             hold_for_spur = True
                             break
 
-            # 3. Directional Longitudinal Headway Control
+            # 3. Directional Longitudinal Headway Control (scaled for 0.16m robot radius)
             dx = cmd.x - st.x
             dy = cmd.y - st.y
             dist_wp = math.hypot(dx, dy)
@@ -503,7 +596,7 @@ class RobotController:
                     # Do not let a robot settled inside a side spur block main-lane traffic
                     other_spur = phys_spurs[other_id]
                     if phys_spur is None and other_spur is not None:
-                        if other_spur.startswith("dock_") and ost.y > 0.54:
+                        if other_spur.startswith("dock_") and ost.y > self._dock_park_y + 0.10:
                             pass
                         else:
                             continue
@@ -511,7 +604,7 @@ class RobotController:
                     ry = ost.y - st.y
                     fwd = rx * ux + ry * uy
                     lat = abs(rx * (-uy) + ry * ux)
-                    if 0.0 < fwd < self.headway_dist and lat < 0.38:
+                    if 0.0 < fwd < self.headway_dist and lat < 0.30:
                         oq = active_queues[other_id]
                         if oq:
                             ocmd = oq[0]
@@ -519,7 +612,7 @@ class RobotController:
                             odist = math.hypot(odx, ody)
                             if odist > 1e-6:
                                 oux, ouy = odx / odist, ody / odist
-                                if (ux * oux + uy * ouy) < -0.5 and rid < other_id and math.hypot(rx, ry) >= 0.42:
+                                if (ux * oux + uy * ouy) < -0.5 and rid < other_id and math.hypot(rx, ry) >= 0.34:
                                     continue
                         if self._ctrl[other_id].fsm_state == "IDLE" and not oq:
                             self.charge(other_id)
@@ -543,26 +636,22 @@ class RobotController:
         states = self.interpreter.step(dt)
         if isinstance(self.interpreter, DotInterpreter):
             for rid, st in states.items():
-                if st.status == "BLOCKED":
-                    if 5.55 < st.x < 5.75 and 1.30 < st.y < 2.25 and abs(st.x - 5.65) <= 0.02:
-                        st.x = 5.65
-                    elif 6.00 < st.x < 9.50 and 0.88 < st.y < 0.92 and abs(st.y - 0.90) <= 0.02:
-                        st.y = 0.90
                 ctrl = self._ctrl[rid]
                 if (
                     ctrl.fsm_state in ("CHARGING", "IDLE")
                     and not self._get_active_queue(rid)
-                    and st.y > 0.46
-                    and st.y < 0.72
-                    and any(abs(st.x - self.world_map.get_node_pos(d)[0]) < 0.30 for d in self._dock_nodes)
+                    and st.y > self._dock_park_y + 0.01
+                    and st.y < self._dock_park_y + 0.24
+                    and any(abs(st.x - self.world_map.get_node_pos(d)[0]) < 0.26 for d in self._dock_nodes)
                 ):
-                    ny = max(0.45, st.y - self.interpreter.max_speed * dt)
+                    ny = max(self._dock_park_y, st.y - self.interpreter.max_speed * dt)
                     if self.world_map.is_point_free(st.x, ny, margin=self.interpreter.radius):
                         st.y = ny
         self.sim_time += dt
 
         events: List[ControllerEvent] = []
         dist_step = 0.0
+        deadhead_step = 0.0
         delivered_step = 0
 
         for rid in range(self.num_robots):
@@ -571,8 +660,18 @@ class RobotController:
             px, py = prev_pos[rid]
             d_moved = math.hypot(st.x - px, st.y - py)
             dist_step += d_moved
+            if st.carrying is None:
+                deadhead_step += d_moved
+
+            # Track middle-corridor traversals (crossing y_center between CP1 and CP2)
+            if abs(st.x - self._mid_x) < 0.50:
+                dy_prev = py - self._mid_y_center
+                dy_now = st.y - self._mid_y_center
+                if (dy_prev < 0.0 <= dy_now) or (dy_prev > 0.0 >= dy_now):
+                    self.mid_corridor_traversals += 1
 
             if ctrl.fsm_state == "CHARGING":
+                self.total_charge_time += dt
                 ctrl.soc = min(1.0, ctrl.soc + self.charge_rate_per_s * dt)
                 if ctrl.soc >= self.charge_target_soc:
                     ctrl.fsm_state = "IDLE"
@@ -587,6 +686,8 @@ class RobotController:
                     )
             else:
                 ctrl.soc = max(0.0, ctrl.soc - d_moved * self.discharge_per_m)
+                if ctrl.soc < self.min_soc_seen:
+                    self.min_soc_seen = ctrl.soc
 
             active_q = self._get_active_queue(rid)
 
@@ -651,6 +752,7 @@ class RobotController:
                 self.charge(rid)
 
         self.total_distance_traveled += dist_step
+        self.total_deadhead_distance += deadhead_step
 
         collisions = (
             self.interpreter.step_collisions
@@ -666,6 +768,7 @@ class RobotController:
         metrics = {
             "dc_wait_time": dc_wait,
             "distance_traveled": dist_step,
+            "deadhead_distance": deadhead_step,
             "max_dc_occupancy": dc_occ,
             "collisions": collisions,
             "near_misses": near_misses,
@@ -683,6 +786,7 @@ class RobotController:
         elapsed = 0.0
         agg_dc_wait = 0.0
         agg_dist = 0.0
+        agg_deadhead = 0.0
         agg_max_dc = 0
         agg_collisions = 0
         agg_near_misses = 0
@@ -695,6 +799,7 @@ class RobotController:
             elapsed += dt
             agg_dc_wait += tick_metrics["dc_wait_time"]
             agg_dist += tick_metrics["distance_traveled"]
+            agg_deadhead += tick_metrics["deadhead_distance"]
             agg_max_dc = max(agg_max_dc, tick_metrics["max_dc_occupancy"])
             agg_collisions += tick_metrics["collisions"]
             agg_near_misses += tick_metrics["near_misses"]
@@ -748,6 +853,7 @@ class RobotController:
         step_metrics = {
             "dc_wait_time": agg_dc_wait,
             "distance_traveled": agg_dist,
+            "deadhead_distance": agg_deadhead,
             "max_dc_occupancy": agg_max_dc,
             "collisions": agg_collisions,
             "near_misses": agg_near_misses,

@@ -128,10 +128,10 @@ class DotInterpreter(CommandInterpreter):
         self,
         world_map: WorldMap,
         robot_positions: Sequence[Tuple[float, float]],
-        radius: float = 0.20,
+        radius: float = 0.16,
         max_speed: float = 0.55,
-        arrival_tol: float = 0.18,
-        near_miss_margin: float = 0.10,
+        arrival_tol: float = 0.14,
+        near_miss_margin: float = 0.08,
         on_load: Optional[Callable[[int, WaypointCommand], Optional[Tuple[str, str]]]] = None,
         on_unload: Optional[Callable[[int, WaypointCommand, Optional[str], Optional[str]], bool]] = None,
     ):
@@ -153,9 +153,14 @@ class DotInterpreter(CommandInterpreter):
         }
 
         self.step_collisions: int = 0
+        self.step_contact_events: int = 0
         self.step_near_misses: int = 0
+        self.step_blocked: int = 0
         self.total_collisions: int = 0
+        self.total_contact_events: int = 0
         self.total_near_misses: int = 0
+        self.total_blocked_steps: int = 0
+        self._active_contact_pairs: set[Tuple[int, int]] = set()
 
     def reset(self, robot_positions: Sequence[Tuple[float, float]]) -> None:
         self.num_robots = len(robot_positions)
@@ -165,9 +170,14 @@ class DotInterpreter(CommandInterpreter):
         }
         self.queues = {rid: deque() for rid in range(self.num_robots)}
         self.step_collisions = 0
+        self.step_contact_events = 0
         self.step_near_misses = 0
+        self.step_blocked = 0
         self.total_collisions = 0
+        self.total_contact_events = 0
         self.total_near_misses = 0
+        self.total_blocked_steps = 0
+        self._active_contact_pairs = set()
 
     def push_commands(
         self,
@@ -222,9 +232,11 @@ class DotInterpreter(CommandInterpreter):
     def _resolve_robot_collisions(self) -> None:
         """Apply soft separation between overlapping robot circles."""
         self.step_collisions = 0
+        self.step_contact_events = 0
         self.step_near_misses = 0
         min_dist = 2.0 * self.radius
         near_dist = min_dist + self.near_miss_margin
+        cur_contact_pairs: set[Tuple[int, int]] = set()
 
         for i in range(self.num_robots):
             si = self.states[i]
@@ -235,8 +247,13 @@ class DotInterpreter(CommandInterpreter):
                 dist = math.hypot(dx, dy)
 
                 if dist < min_dist:
+                    pair = (i, j)
+                    cur_contact_pairs.add(pair)
                     self.step_collisions += 1
                     self.total_collisions += 1
+                    if pair not in self._active_contact_pairs:
+                        self.step_contact_events += 1
+                        self.total_contact_events += 1
                     overlap = min_dist - dist
                     if dist < 1e-6:
                         ux, uy = 1.0, 0.0
@@ -255,7 +272,10 @@ class DotInterpreter(CommandInterpreter):
                     self.step_near_misses += 1
                     self.total_near_misses += 1
 
+        self._active_contact_pairs = cur_contact_pairs
+
     def step(self, dt: float) -> Dict[int, RobotState]:
+        self.step_blocked = 0
         for rid in range(self.num_robots):
             st = self.states[rid]
             q = self.queues[rid]
@@ -312,7 +332,11 @@ class DotInterpreter(CommandInterpreter):
             st.vx = (nx - st.x) / max(dt, 1e-6)
             st.vy = (ny - st.y) / max(dt, 1e-6)
             st.x, st.y = nx, ny
-            st.status = "BLOCKED" if blocked and math.hypot(st.vx, st.vy) < 1e-3 else "MOVING"
+            is_stuck = blocked and math.hypot(st.vx, st.vy) < 1e-3
+            st.status = "BLOCKED" if is_stuck else "MOVING"
+            if is_stuck:
+                self.step_blocked += 1
+                self.total_blocked_steps += 1
             st.queue_len = len(q)
 
         self._resolve_robot_collisions()

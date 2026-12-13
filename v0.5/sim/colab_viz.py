@@ -277,7 +277,12 @@ def _draw_static_floor(ax: plt.Axes, world_map: WorldMap) -> None:
             ax.text(x, y + 0.24, label, color=color, fontsize=7.5, fontweight="bold", ha="center", va="bottom", zorder=5)
 
 
-def _setup_robot_artists(ax: plt.Axes, n_robots: int, trail_len: int = 12):
+def _setup_robot_artists(
+    ax: plt.Axes,
+    n_robots: int,
+    trail_len: int = 12,
+    robot_radius: float = 0.16,
+):
     """Create reusable Matplotlib artists for robots, trails, and carrying rings."""
     circles = []
     carry_rings = []
@@ -288,17 +293,25 @@ def _setup_robot_artists(ax: plt.Axes, n_robots: int, trail_len: int = 12):
         (trail_line,) = ax.plot([], [], color=c, linewidth=1.6, alpha=0.45, zorder=4)
         trails.append(trail_line)
 
-        circle = patches.Circle((0, 0), radius=0.20, facecolor=c, edgecolor="white", linewidth=1.0, zorder=6)
+        circle = patches.Circle(
+            (0, 0), radius=robot_radius, facecolor=c, edgecolor="white", linewidth=1.0, zorder=6
+        )
         ax.add_patch(circle)
         circles.append(circle)
 
         ring = patches.Circle(
-            (0, 0), radius=0.27, facecolor="none", edgecolor=ACCENT_AMBER, linewidth=2.0, visible=False, zorder=7
+            (0, 0),
+            radius=robot_radius + 0.06,
+            facecolor="none",
+            edgecolor=ACCENT_AMBER,
+            linewidth=2.0,
+            visible=False,
+            zorder=7,
         )
         ax.add_patch(ring)
         carry_rings.append(ring)
 
-        txt = ax.text(0, 0, f"R{i}", color="#0f172a", fontsize=7, fontweight="bold", ha="center", va="center", zorder=8)
+        txt = ax.text(0, 0, f"R{i}", color="#0f172a", fontsize=6.5, fontweight="bold", ha="center", va="center", zorder=8)
         labels.append(txt)
 
     return circles, carry_rings, labels, trails
